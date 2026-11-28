@@ -20,8 +20,8 @@ export class PostgresReadOnlyClient {
 
     if (!ALLOWED_DATABASES.has(databaseName)) {
       throw new Error(
-        \`Refusing database access to "\${databaseName || "<unknown>"}". \` +
-        "Only the explicitly approved QA database 'kb_erp_qa' is allowed."
+        "Refusing database access to " + (databaseName || "<unknown>") +
+        ". Only the explicitly approved QA database 'kb_erp_qa' is allowed."
       );
     }
 
