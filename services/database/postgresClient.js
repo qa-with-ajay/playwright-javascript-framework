@@ -17,7 +17,7 @@ export class PostgresReadOnlyClient {
       throw new Error("DATABASE_URL must be a valid PostgreSQL connection URL.");
     }
 
-    if (!databaseName || !/(^|[_-])test($|[_-])/i.test(databaseName)) {
+    if (!databaseName || !/(^|[_-])qa($|[_-])/i.test(databaseName)) {
       throw new Error(
         "Refusing database access to " + (databaseName || "<unknown>") +
         ". Use a dedicated database with 'test' as a name segment (for example kb_erp_test)."
