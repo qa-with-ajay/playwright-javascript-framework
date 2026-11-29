@@ -117,6 +117,10 @@ test.describe("INV-UI · Inventory browser end-to-end", () => {
     expect(ledger.rows).toHaveLength(1);
     expect(ledger.rows[0].type).toBe("INWARD");
     expect(Number(ledger.rows[0].quantityDelta)).toBe(2);
+
+    const ledgerSection = page.locator("section").filter({ has: page.getByRole("heading", { name: "Stock ledger" }) });
+    await ledgerSection.getByLabel("Search").fill(reference);
+    await expect(ledgerSection.getByText(reference, { exact: true })).toBeVisible();
   });
 
   test("INV-UI-004 · Record stock outward through the browser and verify persisted balance", async ({ page, erpBaseURL, db }) => {
