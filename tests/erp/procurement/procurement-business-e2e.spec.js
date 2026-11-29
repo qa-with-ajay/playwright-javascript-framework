@@ -90,7 +90,7 @@ test.describe("Procurement business E2E regression", () => {
     expect(response.status()).toBe(201);
     const rows=await fetchOrder(db,body.purchaseOrderId);
     expect(rows).toHaveLength(1);
-    expect(Number(rows[0].quantity)).toBeCloseTo(2*Number(conversion.conversionFactor), Number(conversion.precision||4));
+    expect(Number(rows[0].quantity)).toBeCloseTo(2*Number(conversion.conversionFactor), Number(conversion.precision ?? 4));
   });
 
   test("PRC-E2E-007/008 · partial receipt then final receipt closes the PO", async ({page,erpBaseURL,db}) => {
