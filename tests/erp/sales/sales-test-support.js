@@ -110,7 +110,6 @@ export async function receiveTestStock(page, erpBaseURL, {
 export async function getProductStock(page, erpBaseURL, locationId, productId) {
   const url = new URL("/api/sales/products", erpBaseURL);
   url.searchParams.set("locationId", locationId);
-  url.searchParams.set("search", productId);
   url.searchParams.set("page", "1");
   url.searchParams.set("pageSize", "100");
   const response = await page.request.get(url.toString());
