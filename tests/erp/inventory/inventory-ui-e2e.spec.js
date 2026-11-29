@@ -44,6 +44,56 @@ async function setCommonMovementFields(page, product, location, reference, quant
   await page.getByLabel("Reference").fill(reference);
 }
 
+async function ensureUiFixtures(page, erpBaseURL) {
+  let fixtures = await ensureUiFixtures(page, erpBaseURL);
+  if (!fixtures.locations.length) {
+    const token = randomUUID();
+    const response = await page.request.post(new URL("/api/inventory/locations", erpBaseURL).toString(), {
+      data: { name: `PW Inventory UI Location ${token.slice(0, 8)}`, code: `PWUI${token.replace(/-/g, "").slice(0, 10)}`.toUpperCase() },
+    });
+    expect(response.status(), await response.text()).toBe(201);
+    fixtures = await inventoryFixtures(page, erpBaseURL);
+  }
+  while (fixtures.locations.length < 2) {
+    const token = randomUUID();
+    const response = await page.request.post(new URL("/api/inventory/locations", erpBaseURL).toString(), {
+      data: { name: `PW Inventory UI Location ${token.slice(0, 8)}`, code: `PWUI${token.replace(/-/g, "").slice(0, 10)}`.toUpperCase() },
+    });
+    expect(response.status(), await response.text()).toBe(201);
+    fixtures = await inventoryFixtures(page, erpBaseURL);
+  }
+
+  let product = nonVariantProduct(fixtures);
+  if (!product) {
+    const token = randomUUID();
+    const response = await page.request.post(new URL("/api/inventory/products", erpBaseURL).toString(), {
+      data: {
+        name: `PW Inventory UI Product ${token.slice(0, 8)}`,
+        sku: `PW-INV-UI-${token.replace(/-/g, "").slice(0, 12)}`,
+        productType: "STANDARD", baseUnit: "PCS", sellingPrice: "100.00",
+        gstPercentage: "0", minimumStock: "0",
+      },
+    });
+    const raw = await response.text();
+    expect(response.status(), raw).toBe(201);
+    fixtures = await inventoryFixtures(page, erpBaseURL);
+    product = fixtures.products.find((item) => item.id === JSON.parse(raw).id);
+  }
+  expect(product, "Inventory UI fixture must include a non-variant product").toBeTruthy();
+
+  const location = fixtures.locations[0];
+  const balances = await stock(page, erpBaseURL, location.id);
+  const existing = balances.find((item) => item.product?.id === product.id);
+  const available = Number(existing?.quantity ?? 0);
+  if (available < 20) {
+    const result = await post(page, erpBaseURL, inward(product, location, String(20 - available), "10.0000", {
+      reference: `PW-INV-UI-SEED-${randomUUID()}`,
+    }));
+    expect(result.response.status(), JSON.stringify(result.body)).toBe(201);
+  }
+  return fixtures;
+}
+
 async function readBalance(db, productId, locationId) {
   return balance(db, productId, locationId, null);
 }
@@ -66,7 +116,7 @@ test.describe("INV-UI · Inventory browser end-to-end", () => {
     const fixtures = await inventoryFixtures(page, erpBaseURL);
     const availableBalances = await stock(page, erpBaseURL);
     const existingBalance = availableBalances.find((item) => item.product?.sku && item.location?.id);
-    test.skip(!existingBalance, "No existing stock balance is available for the UI search/filter scenario.");
+    expect(existingBalance, "UI fixture seeding should provide a stock balance").toBeTruthy();
 
     const stockSection = page.locator("section").filter({ has: page.getByRole("heading", { name: "Current stock" }) });
     const locationFilter = stockSection.getByLabel("Location");
@@ -86,8 +136,8 @@ test.describe("INV-UI · Inventory browser end-to-end", () => {
     await openStock(page, erpBaseURL);
     const fixtures = await inventoryFixtures(page, erpBaseURL);
     const product = nonVariantProduct(fixtures);
-    test.skip(!product, "No active non-variant product is available for the inward UI scenario.");
-    test.skip(!fixtures.locations.length, "No stock location is configured.");
+    expect(product, "UI fixture seeding should provide an active non-variant product").toBeTruthy();
+    expect(fixtures.locations.length).toBeGreaterThan(0);
 
     const location = fixtures.locations[0];
     const before = await readBalance(db, product.id, location.id);
@@ -128,15 +178,15 @@ test.describe("INV-UI · Inventory browser end-to-end", () => {
     await openStock(page, erpBaseURL);
     const existingBalances = await stock(page, erpBaseURL);
     const existing = existingBalances.find((item) => Number(item.quantity) >= 1 && item.variant == null);
-    test.skip(!existing, "No non-variant stock balance with at least one unit is available for the outward UI scenario.");
+    expect(existing, "UI fixture seeding should provide positive stock").toBeTruthy();
 
     const fixtures = await inventoryFixtures(page, erpBaseURL);
     const product = fixtures.products.find((item) => item.id === existing.product.id);
-    test.skip(!product, "The stock balance product is not available in the active product list.");
+    expect(product).toBeTruthy();
 
     const before = await readBalance(db, product.id, existing.location.id);
     const beforeQuantity = Number(before?.quantity ?? 0);
-    test.skip(beforeQuantity < 1, "The selected product has insufficient persisted stock.");
+    expect(beforeQuantity).toBeGreaterThanOrEqual(1);
     const reference = `PW-INV-UI-OUT-${randomUUID()}`;
 
     await page.getByLabel("Movement type").selectOption("OUTWARD");
@@ -162,7 +212,7 @@ test.describe("INV-UI · Inventory browser end-to-end", () => {
     await openStock(page, erpBaseURL);
     const fixtures = await inventoryFixtures(page, erpBaseURL);
     const product = nonVariantProduct(fixtures);
-    test.skip(!product, "No active non-variant product is available for the adjustment UI scenario.");
+    expect(product).toBeTruthy();
     test.skip(!fixtures.locations.length, "No stock location is configured.");
 
     const location = fixtures.locations[0];
@@ -196,10 +246,10 @@ test.describe("INV-UI · Inventory browser end-to-end", () => {
     const fixtures = await inventoryFixtures(page, erpBaseURL);
     const existingBalances = await stock(page, erpBaseURL);
     const existing = existingBalances.find((item) => item.variant == null && Number(item.quantity) > 0);
-    test.skip(!existing, "No positive non-variant stock balance is available for the insufficient-stock UI scenario.");
+    expect(existing, "UI fixture seeding should provide positive stock").toBeTruthy();
 
     const product = fixtures.products.find((item) => item.id === existing.product.id);
-    test.skip(!product, "The selected stock product is not available in the active product list.");
+    expect(product).toBeTruthy();
 
     await page.getByLabel("Movement type").selectOption("OUTWARD");
     await setCommonMovementFields(page, product, existing.location, `PW-INV-UI-INSUFFICIENT-${randomUUID()}`, String(Number(existing.quantity) + 1));
@@ -217,14 +267,14 @@ test.describe("INV-UI · Inventory browser end-to-end", () => {
       fixtures.locations.some((location) => location.id === item.location.id) &&
       fixtures.locations.some((location) => location.id !== item.location.id)
     );
-    test.skip(!sourceBalance, "No non-variant stock balance and second location are available for transfer.");
+    expect(sourceBalance, "UI fixture seeding should provide source stock and a second location").toBeTruthy();
     const product = fixtures.products.find((item) => item.id === sourceBalance.product.id);
     test.skip(!product, "The selected source stock product is not available in the active product list.");
     const source = fixtures.locations.find((item) => item.id === sourceBalance.location.id);
     const destination = fixtures.locations.find((item) => item.id !== source.id);
     const sourceBefore = Number((await readBalance(db, product.id, source.id))?.quantity ?? 0);
     const destinationBefore = Number((await readBalance(db, product.id, destination.id))?.quantity ?? 0);
-    test.skip(sourceBefore < 1, "The selected source location has insufficient persisted stock.");
+    expect(sourceBefore).toBeGreaterThanOrEqual(1);
     const reference = `PW-INV-UI-TRANSFER-${randomUUID()}`;
 
     await page.getByLabel("Movement type").selectOption("TRANSFER");
