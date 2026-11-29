@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { test, expect } from "../../../fixtures/db-fixtures.js";
 import {
   requireProcurementCredentials, procurementSession, procurementFixtures,
-  orderPayload, createOrder, receiptPayload, createReceipt
+  orderPayload, createOrder, receiptPayload, createReceipt,
+  createInactiveSupplier, createInactiveProduct, createInactiveLocation
 } from "./procurement-test-support.js";
 
 test.describe("Procurement request validation and isolation", () => {
@@ -11,10 +12,9 @@ test.describe("Procurement request validation and isolation", () => {
     requireProcurementCredentials(test);
     await procurementSession(page,erpBaseURL);
     fixtures=await procurementFixtures(page,erpBaseURL);
-    test.skip(!fixtures.suppliers[0], "An active supplier is required for procurement validation setup.");
   });
   const supplier=()=>fixtures.suppliers[0];
-  const product=()=>fixtures.products.find(p=>!p.variants?.length);
+  const product=()=>fixtures.products.find(p=>!p.variants?.length && !(p.unitConversions||[]).length);
   const location=()=>fixtures.locations[0];
   async function orderCount(db) {
     const r=await db.query('SELECT COUNT(*)::int AS n FROM "PurchaseOrder"');
@@ -23,8 +23,7 @@ test.describe("Procurement request validation and isolation", () => {
   async function expectNoOrderSideEffect(db,before) { expect(await orderCount(db)).toBe(before); }
 
   test("PRC-VAL-001 · inactive supplier is rejected",async({page,erpBaseURL,db})=>{
-    const id=process.env.ERP_INACTIVE_SUPPLIER_ID;
-    test.skip(!id,"Set ERP_INACTIVE_SUPPLIER_ID to an inactive supplier in the QA business unit.");
+    const id=await createInactiveSupplier(page,erpBaseURL);
     const p=product(); test.skip(!p,"Purchasable product required.");
     const before=await orderCount(db);
     const r=await createOrder(page,erpBaseURL,orderPayload({id},[{product:p}]));
@@ -41,8 +40,7 @@ test.describe("Procurement request validation and isolation", () => {
   });
 
   test("PRC-VAL-003 · inactive or foreign-BU product is rejected",async({page,erpBaseURL,db})=>{
-    const id=process.env.ERP_UNAVAILABLE_PRODUCT_ID || process.env.ERP_CROSS_UNIT_PRODUCT_ID;
-    test.skip(!id,"Set ERP_UNAVAILABLE_PRODUCT_ID or ERP_CROSS_UNIT_PRODUCT_ID to an inactive/foreign-BU product.");
+    const id=await createInactiveProduct(page,erpBaseURL);
     const before=await orderCount(db);
     const r=await createOrder(page,erpBaseURL,orderPayload(supplier(),[{product:{id,baseUnit:"PCS",purchasePrice:1,gstPercentage:0}}]));
     expect(r.response.status()).toBe(400); await expectNoOrderSideEffect(db,before);
@@ -50,7 +48,7 @@ test.describe("Procurement request validation and isolation", () => {
 
   test("PRC-VAL-004 · variant product without variant is rejected",async({page,erpBaseURL,db})=>{
     const p=fixtures.products.find(x=>x.variants?.length);
-    test.skip(!p,"Variant product required.");
+    expect(p, "Procurement fixtures must provision a variant product").toBeTruthy();
     const before=await orderCount(db);
     const r=await createOrder(page,erpBaseURL,orderPayload(supplier(),[{product:p}]));
     expect(r.response.status()).toBe(400); await expectNoOrderSideEffect(db,before);
@@ -126,7 +124,7 @@ test.describe("Procurement request validation and isolation", () => {
     const created=await createOrder(page,erpBaseURL,orderPayload(supplier(),[{product:p,quantity:"2"}],"NON_GST"));
     expect(created.response.status()).toBe(201);
     const lines=await db.query('SELECT "id" FROM "PurchaseOrderLine" WHERE "purchaseOrderId"=$1',[created.body.purchaseOrderId]);
-    const id=process.env.ERP_UNAVAILABLE_LOCATION_ID || randomUUID();
+    const id=await createInactiveLocation(page,erpBaseURL);
     const r=await createReceipt(page,erpBaseURL,receiptPayload({id:created.body.purchaseOrderId},{id},null,[{lineId:lines.rows[0].id,quantity:"1"}]));
     expect(r.response.status()).toBe(400);
     const count=await db.query('SELECT COUNT(*)::int AS n FROM "PurchaseReceipt" WHERE "purchaseOrderId"=$1',[created.body.purchaseOrderId]);
