@@ -237,8 +237,9 @@ test.describe("Sales browser E2E · variants, unit conversion, collections and r
     expect(allocation.rows).toHaveLength(1);
     expect(Number(allocation.rows[0].quantity)).toBe(6);
     expect(Number(allocation.rows[0].baseQuantity)).toBe(1);
-    expect(allocation.rows[0].unit).toBe("BOX");
-    expect(Number(allocation.rows[0].conversionFactor)).toBe(6);
+    expect(allocation.rows[0].unit).toBe("PCS");
+    // Stored conversion factor is normalized sale-unit quantity per allocated base-stock unit.
+    expect(Number(allocation.rows[0].conversionFactor)).toBeCloseTo(1 / 6, 8);
     const balance = await db.query(
       'SELECT "quantity" FROM "StockBalance" WHERE "productId" = $1 AND "locationId" = $2 AND "variantId" IS NULL',
       [product.id, location.id],
