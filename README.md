@@ -182,8 +182,8 @@ Those specific data-dependent cases are skipped with a reason when their optiona
 
 The Inventory module suite is implemented under `tests/erp/inventory/`:
 
-- `inventory-business-e2e.spec.js` — INV-E2E-001 through INV-E2E-017: inward/outward stock, adjustments, inter-location transfers, insufficient-stock protection, weighted-average cost, stock filtering/search, movement history, idempotency, variant-specific balances, business-unit isolation and stock-ledger reconciliation.
-- `inventory-validation.spec.js` — INV-VAL-001 through INV-VAL-018: malformed payloads, unsupported movement types, quantity and UUID validation, unavailable products/locations, variant rules, required unit cost/reason, invalid transfers and pagination.
+- `inventory-business-e2e.spec.js` — INV-E2E-001 through INV-E2E-018: inward/outward stock, adjustments, inter-location transfers, insufficient-stock protection, weighted-average cost, stock filtering/search, movement history, idempotency, variant-specific balances, business-unit isolation and stock-ledger reconciliation.
+- `inventory-validation.spec.js` — INV-VAL-001 through INV-VAL-019: malformed payloads, unsupported movement types, quantity and UUID validation, unavailable products/locations, variant rules, required unit cost/reason, invalid transfers and pagination and the currently unsupported OPENING movement type.
 - `inventory-test-support.js` — authenticated API helpers and SELECT-only database assertions.
 
 The tests use the authenticated Inventory API and the existing read-only PostgreSQL fixture. They do not insert, update or delete records directly in PostgreSQL. Movement tests create uniquely keyed stock transactions through the ERP API, so run them only against the isolated `kb_erp_qa` database. Tests requiring two locations or active variant data skip with an explicit reason when those fixtures are unavailable. Cross-business-unit isolation requires `ERP_CROSS_UNIT_PRODUCT_ID` to identify a product in another unit.
