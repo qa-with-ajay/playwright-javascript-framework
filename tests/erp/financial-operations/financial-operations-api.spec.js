@@ -20,7 +20,7 @@ test.describe("Financial Operations API · Cash & Bank, Expenses, Reconciliation
       const response = method === "GET"
         ? await request.get(new URL(path, erpBaseURL).toString())
         : await request.post(new URL(path, erpBaseURL).toString(), { data: {} });
-      expect(response.status(), `\${method} \${path} must require authentication`).toBe(401);
+      expect(response.status(), `${method} ${path} must require authentication`).toBe(401);
     }
   });
 

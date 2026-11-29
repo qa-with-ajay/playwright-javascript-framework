@@ -21,8 +21,8 @@ test.describe("Financial Operations UI E2E · Cash & Bank and Expenses", () => {
     await page.goto(new URL("/financial/cash-bank", erpBaseURL).toString());
     await expect(page.getByRole("heading", { name: "Cash & Bank" })).toBeVisible();
     await page.getByLabel("Account name").fill(accountingToken("UI bank account"));
-    await page.getByLabel("Type").selectOption("BANK");
-    await page.getByLabel("Ledger account").selectOption(bankLedger.id);
+    await page.getByLabel("Type").first().selectOption("BANK");
+    await page.getByLabel("Ledger account").first().selectOption(bankLedger.id);
     await page.getByLabel("Bank name").fill("Automation Bank");
     await page.getByRole("button", { name: "Create account" }).click();
     await expect(page.getByRole("status")).toContainText("Payment account created.");
