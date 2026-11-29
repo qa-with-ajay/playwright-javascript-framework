@@ -160,7 +160,7 @@ test.describe("Procurement business E2E regression", () => {
 
   test("PRC-E2E-013/014/015/016 · receipt updates stock, weighted cost, ledger and balanced journal", async ({page,erpBaseURL,db}) => {
     await need(supplier() && location(),"Supplier and location required.");
-    const p=basicProduct(); await need(p,"Purchasable product required.");
+    const p=fixtures.products.find(x=>!x.variants?.length && Number(x.purchasePrice)>0 && Number(x.gstPercentage)>0); await need(p,"GST-rated non-variant product required.");
     const {response,body}=await createOrder(page,erpBaseURL,orderPayload(supplier(),[{product:p,quantity:"3",unitCost:"17.2500"}],"GST"));
     expect(response.status()).toBe(201);
     const line=(await fetchOrder(db,body.purchaseOrderId))[0];
