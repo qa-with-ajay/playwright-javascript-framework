@@ -102,12 +102,21 @@ test.describe("Sales advanced browser E2E · variants and alternate units", () =
     const saleId = await completeCashSale(page, 600);
 
     const sale = await db.query(
-      'SELECT s."id", sl."productId", sl."quantity" FROM "Sale" s JOIN "SaleLine" sl ON sl."saleId" = s."id" WHERE s."id" = $1',
+      'SELECT s."id", sl."id" AS "saleLineId", sl."productId", sl."quantity" FROM "Sale" s JOIN "SaleLine" sl ON sl."saleId" = s."id" WHERE s."id" = $1',
       [saleId],
     );
     expect(sale.rows).toHaveLength(1);
     expect(sale.rows[0].productId).toBe(product.id);
     expect(Number(sale.rows[0].quantity)).toBe(1);
+    const allocation = await db.query(
+      'SELECT "quantity"::text AS "quantity", "baseQuantity"::text AS "baseQuantity", "unit", "conversionFactor"::text AS "conversionFactor" FROM "SaleLineStockAllocation" WHERE "saleLineId" = $1',
+      [sale.rows[0].saleLineId],
+    );
+    expect(allocation.rows).toHaveLength(1);
+    expect(Number(allocation.rows[0].quantity)).toBe(6);
+    expect(Number(allocation.rows[0].baseQuantity)).toBe(1);
+    expect(allocation.rows[0].unit).toBe("BOX");
+    expect(Number(allocation.rows[0].conversionFactor)).toBe(6);
     const balance = await db.query(
       'SELECT "quantity" FROM "StockBalance" WHERE "productId" = $1 AND "locationId" = $2 AND "variantId" IS NULL',
       [product.id, location.id],
