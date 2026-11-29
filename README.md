@@ -208,7 +208,7 @@ npm run test:inventory:headed
 
 ### Inventory UI end-to-end layer
 
-- `inventory-ui-e2e.spec.js` — INV-UI-001 through INV-UI-006. These tests use the real login page and browser UI at `/inventory/stock` to load the stock screen, search/filter balances, record inward stock, record outward stock, record an adjustment increase and validate insufficient-stock prevention.
+- `inventory-ui-e2e.spec.js` — INV-UI-001 through INV-UI-007. These tests use the real login page and browser UI at `/inventory/stock` to load the stock screen, search/filter balances, record inward stock, record outward stock, record an adjustment increase, validate insufficient-stock prevention and transfer stock between locations.
 - UI-created transactions are checked with SELECT-only queries against the dedicated `kb_erp_qa` database. The tests do not write directly to PostgreSQL.
 - Scenarios discover active products and locations at runtime. Data-dependent tests skip with a clear reason if suitable product or stock fixtures are not available.
 
