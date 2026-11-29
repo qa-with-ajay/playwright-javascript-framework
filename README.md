@@ -140,7 +140,7 @@ The procurement module is covered by three Playwright specs:
 
 - `purchase-to-receipt-e2e.spec.js` — PRC-E2E-001, the UI-driven GST purchase order and full goods receipt baseline.
 - `procurement-business-e2e.spec.js` — PRC-E2E-002 through PRC-E2E-018, including multiple products, GST/NON_GST, variants, unit conversion, partial and multiple receipts, over-receipt/closed-order protection, inventory valuation, stock ledger, accounting and idempotency.
-- `procurement-validation.spec.js` — PRC-VAL-001 through PRC-VAL-015, including request-schema validation, supplier/product/variant/unit/location availability, duplicate lines, invalid references and monetary limits.
+- `procurement-validation.spec.js` — PRC-VAL-001 through PRC-VAL-015 plus cross-business-unit and inactive-variant cases, including request-schema validation, supplier/product/variant/unit/location availability, duplicate lines, invalid references and monetary limits.
 
 The business and validation specs sign in through the ERP UI, then submit authenticated requests to the same purchase APIs used by the screen. They use SELECT-only assertions against `kb_erp_qa` for persisted stock, receipt and accounting effects. PRC-E2E-001 additionally drives the purchase workflow through the UI.
 
@@ -178,10 +178,10 @@ Cross-business-unit isolation tests discover a matching record in another busine
 The Inventory module suite is implemented under `tests/erp/inventory/`:
 
 - `inventory-business-e2e.spec.js` — INV-E2E-001 through INV-E2E-018: inward/outward stock, adjustments, inter-location transfers, insufficient-stock protection, weighted-average cost, stock filtering/search, movement history, idempotency, variant-specific balances, business-unit isolation and stock-ledger reconciliation.
-- `inventory-validation.spec.js` — INV-VAL-001 through INV-VAL-019: malformed payloads, unsupported movement types, quantity and UUID validation, unavailable products/locations, variant rules, required unit cost/reason, invalid transfers and pagination and the currently unsupported OPENING movement type.
+- `inventory-validation.spec.js` — INV-VAL-001 through INV-VAL-020: malformed payloads, unsupported movement types, quantity and UUID validation, inactive/unavailable products, locations and variants, required unit cost/reason, invalid transfers and pagination, and the currently unsupported OPENING movement type.
 - `inventory-test-support.js` — authenticated API helpers and SELECT-only database assertions.
 
-The test support now provisions two active stock locations, a non-variant product and a variant product through authenticated ERP APIs when the QA business unit does not already have them. Movement tests create uniquely keyed stock transactions through the ERP API. No SQL writes are used. Cross-business-unit isolation discovers a product from another business unit with a SELECT-only query; that case is skipped only when the QA database has no second business unit with an active product. `ERP_CROSS_UNIT_PRODUCT_ID` can override the discovered ID.
+The test support provisions two active stock locations, a non-variant product and a product with an active variant through authenticated ERP APIs when required. Validation scenarios create isolated inactive products, locations and variants through ERP APIs and verify that movements reject them. Movement tests create uniquely keyed stock transactions through the ERP API. No SQL writes are used. Cross-business-unit isolation discovers a product from another business unit with a SELECT-only query; that case is skipped only when the QA database has no second business unit with an active product. `ERP_CROSS_UNIT_PRODUCT_ID` can override the discovered ID.
 
 The ERP exposes inward, outward, adjustment and transfer movements. Although `OPENING` exists in the Prisma movement enum/service, it is not currently accepted by the stock-movement request schema; no passing opening-stock API test is claimed. Inventory valuation assertions cover the weighted-average cost persisted by the stock service. General-ledger posting for purchase receipts remains covered by the Procurement suite.
 
@@ -234,7 +234,7 @@ The Sales module suite is under `tests/erp/sales/` and retains the existing brow
 - `sale-001-gst-cash-e2e.spec.js` — SALE-001: browser login and GST cash invoice workflow, followed by read-only verification of the sale, payment, stock movement/ledger and posted accounting journals.
 - `sale-002-gst-partial-payment.spec.js` — SALE-002: browser-driven identified-customer GST invoice with a partial cash payment and balance/status checks.
 - `sales-advanced-business-e2e.spec.js` — SALE-ADV-001 to SALE-ADV-003: creates test products, variants, unit conversions and stock through authenticated ERP APIs; then creates sales through the Sales API and reconciles persisted variant stock, converted base quantities, and material-remnant quantities in PostgreSQL.
-- `sales-ui-advanced.spec.js` — SALE-UI-003 through SALE-UI-006: sells a selected variant through the browser UI; sells using an alternate unit and verifies base-stock conversion; collects a remaining invoice balance through the invoice payment panel; and records a customer return while verifying original stock restoration.
+- `sales-ui-advanced.spec.js` — SALE-UI-003 through SALE-UI-006: sells a selected variant through the browser UI; sells using an alternate unit and verifies persisted base-stock allocation; collects a remaining invoice balance through the invoice payment panel and verifies payment journals; and records a customer return while verifying original stock restoration.
 - `sales-api-validation.spec.js` and `sales-api.spec.js` — unauthenticated access, malformed sale payload, invalid pagination and invalid invoice identifier checks.
 - `sales-test-support.js` — reusable sign-in, product/variant/unit setup, stock receipt and sale helpers. All fixture mutations go through supported ERP endpoints; no SQL writes are used.
 
@@ -286,7 +286,7 @@ Authenticated tests use `ERP_ACCOUNTING_EMAIL`, `ERP_ACCOUNTING_PASSWORD`, and o
 
 The Financial Operations suite covers Cash & Bank, Expense Management, and Bank Reconciliation across three independent layers:
 
-- **UI E2E:** Create payment accounts, post receipts, create expense categories, record expenses, and verify the registers. Bank Reconciliation UI coverage now includes creating/completing a balanced statement and rejecting completion when the difference is non-zero.
+- **UI E2E:** Create payment accounts, post receipts, create expense categories, record expenses, and verify the registers. Bank Reconciliation UI coverage includes creating/completing a balanced statement and rejecting completion when the difference is non-zero, with persisted reconciliation status and matched-item assertions.
 - **API:** Validate payment account-backed receipts, payments and transfers; expense posting and category validation; reconciliation matching, completion, duplicate matching and balance mismatch handling.
 - **Database:** Read-only checks for posted journal integrity, expense-to-ledger posting, reconciled statement balances, and payment-account ledger relationships.
 
