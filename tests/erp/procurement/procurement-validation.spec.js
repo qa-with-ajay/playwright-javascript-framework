@@ -66,7 +66,7 @@ test.describe("Procurement request validation and isolation", () => {
     expect(r.response.status()).toBe(400); await expectNoOrderSideEffect(db,before);
   });
 
-  test("PRC-VAL-005 · invalid or inactive variant is rejected",async({page,erpBaseURL,db})=>{
+  test("PRC-VAL-005 · unknown variant ID is rejected",async({page,erpBaseURL,db})=>{
     const p=fixtures.products.find(x=>x.variants?.length);
     expect(p, "Procurement fixture must include a variant product").toBeTruthy();
     const before=await orderCount(db);
