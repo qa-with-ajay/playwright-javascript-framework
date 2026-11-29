@@ -19,7 +19,7 @@ export async function inventoryFixtures(page,base){
  while(f.locations.length<2){
   const token=randomUUID(),code=`PWLOC${token.replace(/-/g,"").slice(0,10)}`.toUpperCase();
   const response=await page.request.post(new URL("/api/inventory/locations",base).toString(),{
-   data:{name:`PW Inventory Location ${token.slice(0,8)}`,code},
+   data:{name:`AAA PW Inventory Location ${token.slice(0,8)}`,code},
   });
   const raw=await response.text();
   expect(response.status(),raw).toBe(201);
@@ -28,7 +28,7 @@ export async function inventoryFixtures(page,base){
  if(!f.products.some(x=>x.isActive&&Number(x._count?.variants||0)===0)){
   const token=randomUUID();
   const response=await page.request.post(new URL("/api/inventory/products",base).toString(),{
-   data:{name:`PW Inventory Product ${token.slice(0,8)}`,sku:`PW-INV-${token.replace(/-/g,"").slice(0,12)}`,productType:"STANDARD",baseUnit:"PCS",sellingPrice:"100.00",gstPercentage:"0",minimumStock:"0"},
+   data:{name:`AAA PW Inventory Product ${token.slice(0,8)}`,sku:`PW-INV-${token.replace(/-/g,"").slice(0,12)}`,productType:"STANDARD",baseUnit:"PCS",sellingPrice:"100.00",gstPercentage:"0",minimumStock:"0"},
   });
   const raw=await response.text();
   expect(response.status(),raw).toBe(201);
@@ -37,7 +37,7 @@ export async function inventoryFixtures(page,base){
  if(!f.products.some(x=>x.isActive&&Number(x._count?.variants||0)>0)){
   const token=randomUUID();
   const response=await page.request.post(new URL("/api/inventory/products",base).toString(),{
-   data:{name:`PW Inventory Variant Product ${token.slice(0,8)}`,sku:`PW-INV-VAR-${token.replace(/-/g,"").slice(0,10)}`,productType:"STANDARD",baseUnit:"PCS",sellingPrice:"100.00",gstPercentage:"0",minimumStock:"0"},
+   data:{name:`AAA PW Inventory Variant Product ${token.slice(0,8)}`,sku:`PW-INV-VAR-${token.replace(/-/g,"").slice(0,10)}`,productType:"STANDARD",baseUnit:"PCS",sellingPrice:"100.00",gstPercentage:"0",minimumStock:"0"},
   });
   const raw=await response.text();
   expect(response.status(),raw).toBe(201);
