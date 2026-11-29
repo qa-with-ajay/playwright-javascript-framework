@@ -1,0 +1,120 @@
+import { test, expect } from "../../../fixtures/db-fixtures.js";
+import {
+  salesEmail, salesPassword, signInForSales, uniqueToken,
+  getSalesLocation, createTestProduct, createVariant, configureSalesUnit, receiveTestStock,
+} from "./sales-test-support.js";
+
+async function openSales(page, erpBaseURL, location) {
+  await signInForSales(page, erpBaseURL);
+  await page.goto(new URL("/sales", erpBaseURL).toString());
+  await expect(page.getByRole("heading", { name: "Sales & billing" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Create invoice" })).toBeVisible();
+  await page.getByLabel("Stock location").selectOption(location.id);
+  await page.getByLabel("Invoice Type").selectOption("NON_GST");
+}
+
+async function selectProduct(page, product) {
+  const search = page.getByPlaceholder("Search product name, SKU or barcode…").first();
+  await search.fill(product.name);
+  const option = page.getByRole("option").filter({ hasText: product.sku }).first();
+  await expect(option).toBeVisible({ timeout: 10_000 });
+  await option.click();
+  await page.locator("summary.flex").click();
+}
+
+async function completeCashSale(page, amount) {
+  await page.getByLabel("Amount received").fill(amount.toFixed(2));
+  await page.getByLabel("Payment method").selectOption("CASH");
+  await page.getByRole("button", { name: "Complete sale" }).click();
+  await expect(page.getByRole("heading", { name: "Complete this sale?" })).toBeVisible();
+  await page.getByRole("button", { name: "Complete", exact: true }).click();
+  await expect(page).toHaveURL(/\\/sales\\/[0-9a-f-]{36}$/i, { timeout: 20_000 });
+  return new URL(page.url()).pathname.split("/").pop();
+}
+
+test.describe("Sales advanced browser E2E · variants and alternate units", () => {
+  test.beforeEach(async ({ page, erpBaseURL }) => {
+    test.skip(!salesEmail || !salesPassword,
+      "Configure ERP_SALES_EMAIL / ERP_SALES_PASSWORD or ERP_ADMIN_EMAIL / ERP_ADMIN_PASSWORD.");
+    await signInForSales(page, erpBaseURL);
+  });
+
+  test("SALE-UI-003 sells a selected product variant and deducts only that variant stock", async ({ page, erpBaseURL, db }) => {
+    const location = await getSalesLocation(page, erpBaseURL);
+    const product = await createTestProduct(page, erpBaseURL, {
+      name: uniqueToken("PW Variant UI Sale"),
+      productType: "STANDARD",
+      baseUnit: "PCS",
+      sellingPrice: "125.00",
+      gstPercentage: "0",
+    });
+    const variant = await createVariant(page, erpBaseURL, product.id, { Finish: "Matte", Size: "Large" });
+    await receiveTestStock(page, erpBaseURL, {
+      productId: product.id, variantId: variant.id, locationId: location.id, quantity: 3, unitCost: "40.00",
+    });
+
+    await openSales(page, erpBaseURL, location);
+    await selectProduct(page, product);
+    await page.getByLabel("Variant").selectOption(variant.id);
+    await page.getByPlaceholder("Quantity to take").fill("1");
+    const saleId = await completeCashSale(page, 125);
+
+    const sale = await db.query(
+      'SELECT s."id", sl."productId", sl."variantId", sl."quantity" FROM "Sale" s JOIN "SaleLine" sl ON sl."saleId" = s."id" WHERE s."id" = $1',
+      [saleId],
+    );
+    expect(sale.rows).toHaveLength(1);
+    expect(sale.rows[0].productId).toBe(product.id);
+    expect(sale.rows[0].variantId).toBe(variant.id);
+    const balance = await db.query(
+      'SELECT "quantity" FROM "StockBalance" WHERE "productId" = $1 AND "locationId" = $2 AND "variantId" = $3',
+      [product.id, location.id, variant.id],
+    );
+    expect(balance.rows).toHaveLength(1);
+    expect(Number(balance.rows[0].quantity)).toBe(2);
+    const otherVariantStock = await db.query(
+      'SELECT COALESCE(SUM("quantity"), 0)::text AS "quantity" FROM "StockBalance" WHERE "productId" = $1 AND "locationId" = $2 AND "variantId" IS NULL',
+      [product.id, location.id],
+    );
+    expect(Number(otherVariantStock.rows[0].quantity)).toBe(0);
+  });
+
+  test("SALE-UI-004 sells in an alternate configured unit and converts stock allocation to base units", async ({ page, erpBaseURL, db }) => {
+    const location = await getSalesLocation(page, erpBaseURL);
+    const product = await createTestProduct(page, erpBaseURL, {
+      name: uniqueToken("PW Alternate Unit UI Sale"),
+      productType: "STANDARD",
+      baseUnit: "PCS",
+      sellingPrice: "100.00",
+      gstPercentage: "0",
+    });
+    await configureSalesUnit(page, erpBaseURL, product.id, {
+      unit: "BOX", conversionFactor: "6", precision: 0,
+    });
+    await receiveTestStock(page, erpBaseURL, {
+      productId: product.id, locationId: location.id, quantity: 12, unitCost: "20.00",
+    });
+
+    await openSales(page, erpBaseURL, location);
+    await selectProduct(page, product);
+    await page.getByLabel("Sales unit").selectOption("BOX");
+    await page.getByPlaceholder("Quantity to take").fill("6");
+    await expect(page.getByText("Invoice Quantity (BOX)")).toBeVisible();
+    await expect(page.getByText("1", { exact: true }).first()).toBeVisible();
+    const saleId = await completeCashSale(page, 600);
+
+    const sale = await db.query(
+      'SELECT s."id", sl."productId", sl."quantity" FROM "Sale" s JOIN "SaleLine" sl ON sl."saleId" = s."id" WHERE s."id" = $1',
+      [saleId],
+    );
+    expect(sale.rows).toHaveLength(1);
+    expect(sale.rows[0].productId).toBe(product.id);
+    expect(Number(sale.rows[0].quantity)).toBe(1);
+    const balance = await db.query(
+      'SELECT "quantity" FROM "StockBalance" WHERE "productId" = $1 AND "locationId" = $2 AND "variantId" IS NULL',
+      [product.id, location.id],
+    );
+    expect(balance.rows).toHaveLength(1);
+    expect(Number(balance.rows[0].quantity)).toBe(6);
+  });
+});
