@@ -77,15 +77,15 @@ export async function procurementFixtures(page, erpBaseURL) {
   };
 
   const ensureProductCount = async (count) => {
-    const current = productsBody.items || [];
+    const eligible = products.filter((item) => !item.variants?.length && Number(item.purchasePrice) > 0);
     const created = [];
-    while (current.length + created.length < count) created.push(await createProduct(`BASE-${created.length + 1}`));
-    return [...current, ...created];
+    while (eligible.length + created.length < count) created.push(await createProduct(`BASE-${created.length + 1}`));
+    return [...eligible, ...created];
   };
 
   const ensureVariantProduct = async () => {
-    const existing = products.find((item) => item.variants?.length && Number(item.purchasePrice) >= 0);
-    if (existing) return existing;
+    const existing = products.find((item) => item.variants?.length);
+    if (existing) return { ...existing, purchasePrice: Number(existing.purchasePrice) > 0 ? existing.purchasePrice : "10.0000" };
     const product = await createProduct("VARIANT");
     const response = await page.request.post(new URL(`/api/inventory/products/${product.id}/variants`, erpBaseURL).toString(), {
       data: { attributes: { Finish: "Matte" } },
@@ -97,8 +97,8 @@ export async function procurementFixtures(page, erpBaseURL) {
   };
 
   const ensureConversionProduct = async () => {
-    const existing = products.find((item) => item.unitConversions?.length && Number(item.purchasePrice) >= 0);
-    if (existing) return existing;
+    const existing = products.find((item) => item.unitConversions?.length);
+    if (existing) return { ...existing, purchasePrice: Number(existing.purchasePrice) > 0 ? existing.purchasePrice : "10.0000" };
     const product = await createProduct("CONVERSION", "0");
     const response = await page.request.post(new URL(`/api/inventory/products/${product.id}/units`, erpBaseURL).toString(), {
       data: {
