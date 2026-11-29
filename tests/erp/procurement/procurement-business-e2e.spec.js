@@ -44,9 +44,9 @@ test.describe("Procurement business E2E regression", () => {
 
   test("PRC-E2E-003 · GST purchase calculates line and order tax", async ({ page, erpBaseURL, db }) => {
     await need(supplier(), "Active supplier required.");
-    const p = basicProduct(); await need(p && Number(p.gstPercentage) > 0, "GST-rated product required.");
+    const p = fixtures.products.find(x => !x.variants?.length && Number(x.purchasePrice) > 0 && Number(x.gstPercentage) > 0); await need(p, "GST-rated non-variant product required.");
     const qty = 3, cost = Number(p.purchasePrice).toFixed(4), gst = Number(p.gstPercentage);
-    const subtotal = round2(qty * Number(cost)), tax = round2(subtotal * gst / 100);
+    const subtotal = round2(qty * Number(cost)), tax = round2(subtotal * gst / 100);\n    await need(tax > 0, "Selected product must produce a non-zero GST amount for this test.");
     const { response, body } = await createOrder(page, erpBaseURL, orderPayload(supplier(), [{ product:p, quantity:String(qty), unitCost:cost }], "GST"));
     expect(response.status()).toBe(201);
     const rows = await fetchOrder(db, body.purchaseOrderId);
@@ -82,7 +82,7 @@ test.describe("Procurement business E2E regression", () => {
 
   test("PRC-E2E-006 · purchase unit conversion stores converted base quantity", async ({page,erpBaseURL,db}) => {
     await need(supplier(),"Active supplier required.");
-    const p=fixtures.products.find(x=>x.unitConversions?.length && Number(x.purchasePrice)>0);
+    const p=fixtures.products.find(x=>!x.variants?.length && x.unitConversions?.length && Number(x.purchasePrice)>0);
     await need(p,"No product with configured alternate purchase unit is available.");
     const conversion=p.unitConversions[0];
     const {response,body}=await createOrder(page,erpBaseURL,orderPayload(supplier(),[{product:p,quantity:"2",unit:conversion.unit}],"NON_GST"));
