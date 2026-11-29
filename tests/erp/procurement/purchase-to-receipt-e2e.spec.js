@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { test, expect } from "../../../fixtures/db-fixtures.js";
 import { signInThroughUI, requireCredentials } from "../helpers/auth.js";
+import { procurementFixtures } from "./procurement-test-support.js";
 
 const adminEmail = process.env.ERP_ADMIN_EMAIL;
 const adminPassword = process.env.ERP_ADMIN_PASSWORD;
@@ -44,34 +45,20 @@ test.describe("PRC-E2E-001 · Purchase order to goods receipt", () => {
     await page.goto(new URL("/purchases", erpBaseURL).toString());
     await expect(page.getByRole("heading", { name: "Purchases", exact: true })).toBeVisible();
 
-    // Discover valid records through the same authenticated endpoints used by
-    // the purchase screen. Use a simple non-variant product in its base unit.
-    const optionsResponse = await page.request.get(
-      new URL("/api/purchases/options?page=1&pageSize=100", erpBaseURL).toString()
-    );
-    expect(optionsResponse.status()).toBe(200);
-    const options = await optionsResponse.json();
-    const supplier = options.suppliers?.[0];
-    const location = options.locations?.[0];
-    test.skip(!supplier, "The active business unit has no active supplier for the procurement scenario.");
-    test.skip(!location, "The active business unit has no active stock location for goods receipt.");
-
-    const productsResponse = await page.request.get(
-      new URL("/api/purchases/products?page=1&pageSize=100", erpBaseURL).toString()
-    );
-    expect(productsResponse.status()).toBe(200);
-    const productsBody = await productsResponse.json();
-    const product = productsBody.items.find((item) =>
-      item.variants.length === 0 &&
+    // Provision isolated supplier, location and product fixtures through ERP APIs.
+    const fixtures = await procurementFixtures(page, erpBaseURL);
+    const supplier = fixtures.suppliers[0];
+    const location = fixtures.locations[0];
+    const product = fixtures.products.find((item) =>
+      !item.variants?.length &&
       Number(item.gstPercentage) > 0 &&
       Number(item.gstPercentage) <= 100 &&
       Number(item.purchasePrice) > 0 &&
       Number(item.purchasePrice) <= 9_999_999_999.9999
     );
-    test.skip(
-      !product,
-      "No active non-variant product with a positive purchase price and GST rate is available in this business unit."
-    );
+    expect(supplier, "Procurement fixture setup must provide an active supplier").toBeTruthy();
+    expect(location, "Procurement fixture setup must provide an active stock location").toBeTruthy();
+    expect(product, "Procurement fixture setup must provide a GST-rated non-variant product").toBeTruthy();
 
     const purchaseUnit = product.baseUnit;
     const purchaseUnitCost = Number(product.purchasePrice).toFixed(4);
