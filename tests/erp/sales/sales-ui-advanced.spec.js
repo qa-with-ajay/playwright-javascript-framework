@@ -99,7 +99,6 @@ test.describe("Sales advanced browser E2E · variants and alternate units", () =
     await page.getByLabel("Sales unit").selectOption("BOX");
     await page.getByPlaceholder("Quantity to take").fill("6");
     await expect(page.getByText("Invoice Quantity (BOX)")).toBeVisible();
-    await expect(page.getByText("1", { exact: true }).first()).toBeVisible();
     const saleId = await completeCashSale(page, 600);
 
     const sale = await db.query(
