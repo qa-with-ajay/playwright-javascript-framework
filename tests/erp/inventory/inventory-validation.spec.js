@@ -22,7 +22,35 @@ test.describe("Inventory validation regression",()=>{
  test("INV-VAL-016 · rejects transfer to same location",async({page,erpBaseURL})=>{expect(p()&&l(),"Inventory fixture must provide a product and location").toBeTruthy();expect((await post(page,erpBaseURL,{type:"TRANSFER",productId:p().id,sourceLocationId:l().id,destinationLocationId:l().id,quantity:"1",idempotencyKey:randomUUID()})).response.status()).toBe(400);});
  test("INV-VAL-017 · rejects transfer with insufficient source quantity",async({page,erpBaseURL})=>{expect(p()&&f.locations.length>1,"Inventory fixture must provide a product and two locations").toBeTruthy();expect((await post(page,erpBaseURL,{type:"TRANSFER",productId:p().id,sourceLocationId:f.locations[0].id,destinationLocationId:f.locations[1].id,quantity:"999999",idempotencyKey:randomUUID()})).response.status()).toBe(409);});
  test("INV-VAL-018 · rejects invalid stock list pagination",async({page,erpBaseURL})=>{const r=await page.request.get(new URL("/api/inventory/stock?page=0&pageSize=101",erpBaseURL).toString());expect(r.status()).toBe(400);});
- test("INV-VAL-019 · rejects OPENING movement because it is not in the API request contract",async({page,erpBaseURL})=>{
+ test("INV-VAL-019a · rejects movement against an inactive product",async({page,erpBaseURL})=>{
+  const token=randomUUID();
+  const created=await page.request.post(new URL("/api/inventory/products",erpBaseURL).toString(),{data:{name:`PW Inactive Product ${token.slice(0,8)}`,sku:`PW-INACTIVE-${token.replace(/-/g,"").slice(0,12)}`,productType:"STANDARD",baseUnit:"PCS",sellingPrice:"100.00",gstPercentage:"0",minimumStock:"0"}});
+  const raw=await created.text();expect(created.status(),raw).toBe(201);const product=JSON.parse(raw);
+  const disabled=await page.request.patch(new URL(`/api/inventory/products/${product.id}`,erpBaseURL).toString(),{data:{isActive:false}});
+  expect(disabled.status(),await disabled.text()).toBe(200);
+  const response=await post(page,erpBaseURL,{type:"INWARD",productId:product.id,locationId:l().id,quantity:"1",unitCost:"10.0000",idempotencyKey:randomUUID()});
+  expect(response.response.status()).toBe(400);
+ });
+ test("INV-VAL-019b · rejects movement against an inactive stock location",async({page,erpBaseURL})=>{
+  const token=randomUUID();
+  const created=await page.request.post(new URL("/api/inventory/locations",erpBaseURL).toString(),{data:{name:`PW Inactive Location ${token.slice(0,8)}`,code:`PW-INACTIVE-${token.replace(/-/g,"").slice(0,10)}`}});
+  const raw=await created.text();expect(created.status(),raw).toBe(201);const location=JSON.parse(raw);
+  const disabled=await page.request.patch(new URL(`/api/inventory/locations/${location.id}`,erpBaseURL).toString(),{data:{isActive:false}});
+  expect(disabled.status(),await disabled.text()).toBe(200);
+  const response=await post(page,erpBaseURL,payload(p(),location,"INWARD","1",{unitCost:"10.0000"}));
+  expect(response.response.status()).toBe(400);
+ });
+ test("INV-VAL-019c · rejects an inactive product variant",async({page,erpBaseURL})=>{
+  const product=variantProduct(f);expect(product,"Inventory fixture must provide a variant product").toBeTruthy();
+  const token=randomUUID();
+  const created=await page.request.post(new URL(`/api/inventory/products/${product.id}/variants`,erpBaseURL).toString(),{data:{attributes:{Finish:`Inactive-${token.slice(0,8)}`}}});
+  const raw=await created.text();expect(created.status(),raw).toBe(201);const variant=JSON.parse(raw);
+  const disabled=await page.request.patch(new URL(`/api/inventory/products/${product.id}/variants/${variant.id}`,erpBaseURL).toString(),{data:{isActive:false}});
+  expect(disabled.status(),await disabled.text()).toBe(200);
+  const response=await post(page,erpBaseURL,inward(product,l(),"1","10.0000",{variantId:variant.id}));
+  expect(response.response.status()).toBe(400);
+ });
+ test("INV-VAL-020 · rejects OPENING movement because it is not in the API request contract",async({page,erpBaseURL})=>{
   const r=await post(page,erpBaseURL,{type:"OPENING",productId:randomUUID(),locationId:randomUUID(),quantity:"1",unitCost:"10.0000",idempotencyKey:randomUUID()});
   expect(r.response.status()).toBe(400);
  });
