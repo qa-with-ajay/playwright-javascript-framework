@@ -20,7 +20,7 @@ async function openStock(page, erpBaseURL) {
 
 async function chooseProduct(page, product) {
   await page.getByLabel("Search products").fill(product.sku);
-  const productSelect = page.getByLabel("Product");
+  const productSelect = page.getByLabel('Product').nth(1)
   await expect(productSelect.locator("option").filter({ hasText: product.sku })).toHaveCount(1, { timeout: 10_000 });
   await productSelect.selectOption(product.id);
 }
@@ -49,6 +49,7 @@ async function readBalance(db, productId, locationId) {
 }
 
 test.describe("INV-UI · Inventory browser end-to-end", () => {
+
   test("INV-UI-001 · Stock management screen loads balances and ledger", async ({ page, erpBaseURL }) => {
     await openStock(page, erpBaseURL);
 
@@ -68,13 +69,13 @@ test.describe("INV-UI · Inventory browser end-to-end", () => {
     test.skip(!existingBalance, "No existing stock balance is available for the UI search/filter scenario.");
 
     const stockSection = page.locator("section").filter({ has: page.getByRole("heading", { name: "Current stock" }) });
+    const locationFilter = stockSection.getByLabel("Location");
+    await locationFilter.selectOption(existingBalance.location.id);
+
     const search = stockSection.getByLabel("Search");
     await search.fill(existingBalance.product.sku);
     await expect(stockSection.getByText(existingBalance.product.sku, { exact: true })).toBeVisible();
-
-    const locationFilter = stockSection.getByLabel("Location");
-    await locationFilter.selectOption(existingBalance.location.id);
-    await expect(stockSection.getByText(existingBalance.location.name, { exact: true })).toBeVisible();
+    await expect(stockSection.locator('table tr').getByText(existingBalance.location.name, { exact: true })).toBeVisible();
 
     // Ensure the selected location exists in the locations endpoint as well;
     // this guards against silently testing a stale table value.
@@ -171,7 +172,7 @@ test.describe("INV-UI · Inventory browser end-to-end", () => {
 
     await page.getByLabel("Movement type").selectOption("ADJUSTMENT");
     await setCommonMovementFields(page, product, location, reference, "1");
-    await page.getByLabel("Adjustment").selectOption("INCREASE");
+    await page.getByLabel("AdjustmentIncrease").selectOption("INCREASE");
     await page.getByLabel("Unit cost").fill(UI_COST);
     await page.getByLabel("Adjustment reason").selectOption("Found / Recovered Stock");
     await confirmMovement(page, "Stock adjustment recorded");
@@ -229,6 +230,7 @@ test.describe("INV-UI · Inventory browser end-to-end", () => {
     await page.getByLabel("Movement type").selectOption("TRANSFER");
     await page.getByLabel("From location").selectOption(source.id);
     await page.getByLabel("To location").selectOption(destination.id);
+    await page.pause()
     await chooseProduct(page, product);
     await page.getByLabel("Quantity").fill("1");
     await page.getByLabel("Reference").fill(reference);

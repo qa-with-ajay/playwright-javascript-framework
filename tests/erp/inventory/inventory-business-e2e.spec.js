@@ -96,8 +96,12 @@ test.describe("Inventory business E2E regression",()=>{
   expect((await post(page,erpBaseURL,inward(x,a,"6","16.0000"))).response.status()).toBe(201);
   const beforeA=await balance(db,x.id,a.id),beforeD=await balance(db,x.id,d.id);
   const body={type:"TRANSFER",productId:x.id,sourceLocationId:a.id,destinationLocationId:d.id,quantity:"2",idempotencyKey:randomUUID()};
-  const first=await post(page,erpBaseURL,body),replay=await post(page,erpBaseURL,body);
-  expect(first.response.status()).toBe(201);expect(replay.response.status()).toBe(200);expect(replay.body.replayed).toBe(true);expect(replay.body.movementId).toBe(first.body.movementId);
+  const first=await post(page,erpBaseURL,body);
+  const replay=await post(page,erpBaseURL,body);
+  expect(first.response.status()).toBe(201);
+  expect(replay.response.status()).toBe(200);
+  expect(replay.body.replayed).toBe(true);
+  expect(replay.body.movementId).toBe(first.body.movementId);
   expect(Number((await balance(db,x.id,a.id)).quantity)).toBeCloseTo(Number(beforeA.quantity)-2,6);
   expect(Number((await balance(db,x.id,d.id)).quantity)).toBeCloseTo(Number(beforeD?.quantity||0)+2,6);
  });

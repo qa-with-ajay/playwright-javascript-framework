@@ -4,7 +4,6 @@ import path from "node:path";
 export function loadEnv(defaultEnvironment = "qa") {
   console.log(process.env.ENV|| process.env.ENVIRONMENT)
   const environment = process.env.ENV || process.env.ENVIRONMENT || defaultEnvironment;
-  console.log(environment)
   const envPath = path.resolve(process.cwd(), `config/env/.env.${environment}`);
   console.log(envPath)
 
