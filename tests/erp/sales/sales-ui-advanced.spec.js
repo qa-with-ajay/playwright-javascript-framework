@@ -32,7 +32,7 @@ async function completeCashSale(page, amount) {
   return new URL(page.url()).pathname.split("/").pop();
 }
 
-test.describe("Sales advanced browser E2E · variants and alternate units", () => {
+test.describe("Sales browser E2E · variants, unit conversion, collections and returns", () => {
   test.beforeEach(async ({ page, erpBaseURL }) => {
     test.skip(!salesEmail || !salesPassword,
       "Configure ERP_SALES_EMAIL / ERP_SALES_PASSWORD or ERP_ADMIN_EMAIL / ERP_ADMIN_PASSWORD.");
