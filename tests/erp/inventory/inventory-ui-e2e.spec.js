@@ -50,7 +50,7 @@ async function ensureUiFixtures(page, erpBaseURL) {
   if (!fixtures.locations.length) {
     const token = randomUUID();
     const response = await page.request.post(new URL("/api/inventory/locations", erpBaseURL).toString(), {
-      data: { name: `PW Inventory UI Location ${token.slice(0, 8)}`, code: `PWUI${token.replace(/-/g, "").slice(0, 10)}`.toUpperCase() },
+      data: { name: `AAA PW Inventory UI Location ${token.slice(0, 8)}`, code: `PWUI${token.replace(/-/g, "").slice(0, 10)}`.toUpperCase() },
     });
     expect(response.status(), await response.text()).toBe(201);
     fixtures = await inventoryFixtures(page, erpBaseURL);
@@ -69,7 +69,7 @@ async function ensureUiFixtures(page, erpBaseURL) {
     const token = randomUUID();
     const response = await page.request.post(new URL("/api/inventory/products", erpBaseURL).toString(), {
       data: {
-        name: `PW Inventory UI Product ${token.slice(0, 8)}`,
+        name: `AAA PW Inventory UI Product ${token.slice(0, 8)}`,
         sku: `PW-INV-UI-${token.replace(/-/g, "").slice(0, 12)}`,
         productType: "STANDARD", baseUnit: "PCS", sellingPrice: "100.00",
         gstPercentage: "0", minimumStock: "0",
