@@ -47,6 +47,8 @@ test.describe("PRC-E2E-001 · Purchase order to goods receipt", () => {
 
     // Provision isolated supplier, location and product fixtures through ERP APIs.
     const fixtures = await procurementFixtures(page, erpBaseURL);
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Purchases", exact: true })).toBeVisible();
     const supplier = fixtures.suppliers[0];
     const location = fixtures.locations[0];
     const product = fixtures.products.find((item) =>
