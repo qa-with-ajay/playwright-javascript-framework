@@ -1,3 +1,4 @@
+import { faker } from "@faker-js/faker";
 import { test, expect } from "../../../fixtures/db-fixtures.js";
 import {
   salesEmail, salesPassword, signInForSales, uniqueToken,
@@ -76,6 +77,72 @@ test.describe("Sales advanced browser E2E · variants and alternate units", () =
       [product.id, location.id],
     );
     expect(Number(otherVariantStock.rows[0].quantity)).toBe(0);
+  });
+
+  test("SALE-UI-005 collects the remaining balance through the invoice payment panel", async ({ page, erpBaseURL, db }) => {
+    const location = await getSalesLocation(page, erpBaseURL);
+    const product = await createTestProduct(page, erpBaseURL, {
+      name: uniqueToken("PW Balance Collection UI Sale"),
+      productType: "STANDARD",
+      baseUnit: "PCS",
+      sellingPrice: "125.00",
+      gstPercentage: "0",
+    });
+    await receiveTestStock(page, erpBaseURL, {
+      productId: product.id, locationId: location.id, quantity: 2, unitCost: "40.00",
+    });
+
+    await openSales(page, erpBaseURL, location);
+    const customerName = uniqueToken("PW Balance Customer");
+    const customerPhone = faker.string.numeric(10);
+    await page.getByLabel("Mobile number or customer name").fill(customerName);
+    await expect(page.getByText("No registered customer found.", { exact: false })).toBeVisible({ timeout: 10_000 });
+    await page.getByRole("button", { name: "New Customer" }).click();
+    await page.getByLabel("Customer name", { exact: true }).fill(customerName);
+    await page.getByLabel("Mobile number", { exact: true }).fill(customerPhone);
+
+    await selectProduct(page, product);
+    await page.getByPlaceholder("Quantity to take").fill("1");
+    await page.getByLabel("Amount received").fill("50.00");
+    await page.getByLabel("Payment method").selectOption("CASH");
+    await page.getByRole("button", { name: "Complete sale" }).click();
+    await expect(page.getByRole("heading", { name: "Complete this sale?" })).toBeVisible();
+    await page.getByRole("button", { name: "Complete", exact: true }).click();
+    await expect(page).toHaveURL(/\\/sales\\/[0-9a-f-]{36}$/i, { timeout: 20_000 });
+    const saleId = new URL(page.url()).pathname.split("/").pop();
+
+    await expect(page.getByRole("heading", { name: "Payments" })).toBeVisible();
+    await expect(page.getByText("Record a payment", { exact: true })).toBeVisible();
+    await page.getByLabel("Amount *").fill("75.00");
+    await page.getByLabel("Method *").selectOption("UPI");
+    await page.getByLabel("Reference").fill("PW-BALANCE-UPI");
+    await page.getByLabel("Notes").fill("Final collection through invoice detail UI");
+    await page.getByRole("button", { name: "Record payment" }).click();
+    await expect(page.getByRole("status")).toContainText("Payment recorded.");
+
+    const paymentResponse = await page.request.get(new URL(`/api/sales/${saleId}/payments`, erpBaseURL).toString());
+    expect(paymentResponse.status()).toBe(200);
+    const paymentSummary = await paymentResponse.json();
+    expect(Number(paymentSummary.total)).toBe(125);
+    expect(Number(paymentSummary.paidAmount)).toBe(125);
+    expect(Number(paymentSummary.balanceDue)).toBe(0);
+    expect(paymentSummary.payments.filter((item) => !item.reversedAt)).toHaveLength(2);
+
+    const payments = await db.query(
+      'SELECT "id", "amount", "method", "reversedAt" FROM "Payment" WHERE "saleId" = $1 ORDER BY "createdAt"',
+      [saleId],
+    );
+    expect(payments.rows).toHaveLength(2);
+    expect(payments.rows.every((item) => item.reversedAt === null)).toBe(true);
+    expect(payments.rows.reduce((sum, item) => sum + Number(item.amount), 0)).toBe(125);
+    expect(payments.rows.map((item) => item.method)).toEqual(["CASH", "UPI"]);
+
+    const journals = await db.query(
+      'SELECT je."id", COALESCE(SUM(jl."debit"), 0)::text AS "debit", COALESCE(SUM(jl."credit"), 0)::text AS "credit" FROM "JournalEntry" je JOIN "JournalLine" jl ON jl."journalEntryId" = je."id" WHERE je."sourceType" = \'PAYMENT\' AND je."sourceId" IN (SELECT "id" FROM "Payment" WHERE "saleId" = $1) GROUP BY je."id"',
+      [saleId],
+    );
+    expect(journals.rows).toHaveLength(2);
+    expect(journals.rows.every((item) => Number(item.debit) === Number(item.credit))).toBe(true);
   });
 
   test("SALE-UI-004 sells in an alternate configured unit and converts stock allocation to base units", async ({ page, erpBaseURL, db }) => {
