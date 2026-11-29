@@ -262,3 +262,26 @@ npm run test:sales
 ```
 
 The advanced scenarios are implemented but have not been executed against the local ERP environment from this GitHub session. Treat them as ready for local execution, not as passing, until the test run completes. The existing SALE-001/002 UI scenarios remain the dedicated browser layer; the advanced variant, unit-conversion and remnant scenarios currently exercise the supported ERP APIs and validate their persisted effects in the database.
+
+
+## Accounting module automation
+
+Accounting coverage follows the ERP's three-layer test strategy:
+
+- **UI E2E:** `tests/erp/accounting/accounting-ui-e2e.spec.js` — create Chart of Accounts entries, create and post a balanced Journal Voucher, and verify Trial Balance visibility.
+- **API:** `tests/erp/accounting/accounting-api.spec.js` — authentication, account creation and duplicate/type validation, balanced-journal validation, posting, posted-journal immutability, Trial Balance, General Ledger, reversal, period overlap, and out-of-period journal rejection.
+- **Database:** `tests/erp/accounting/accounting-database.spec.js` — read-only integrity checks for posted journal balance, period references, and account references.
+
+Shared helpers are in `tests/erp/accounting/accounting-test-support.js`.
+
+Commands:
+
+```bash
+npm run test:accounting
+npm run test:accounting:ui
+npm run test:accounting:api
+npm run test:accounting:db
+npm run test:accounting:headed
+```
+
+Authenticated tests use `ERP_ACCOUNTING_EMAIL`, `ERP_ACCOUNTING_PASSWORD`, and optionally `ERP_ACCOUNTING_ROLE_CODE`; they fall back to the ERP admin credentials. Database checks require `DATABASE_URL` pointing to `kb_erp_qa` and `ENABLE_DB_VERIFICATION=true`. The database fixture permits SELECT-only queries.
