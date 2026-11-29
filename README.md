@@ -168,14 +168,9 @@ Required QA settings in `config/env/.env.qa`:
 - `DATABASE_URL` — dedicated `kb_erp_qa` database.
 - `ENABLE_DB_VERIFICATION=true` — explicitly enables read-only database checks.
 
-Optional IDs for the negative data-availability cases:
+The procurement fixture helper now provisions an active supplier, two purchasable base-unit products, a variant product, a purchase-unit conversion product and an active stock location through authenticated ERP APIs when suitable records are not already available. Validation tests also create inactive suppliers, products and locations through ERP APIs, then assert that the purchase APIs reject them. No SQL writes are used.
 
-- `ERP_INACTIVE_SUPPLIER_ID`
-- `ERP_CROSS_UNIT_SUPPLIER_ID`
-- `ERP_UNAVAILABLE_PRODUCT_ID` (or existing `ERP_CROSS_UNIT_PRODUCT_ID`)
-- `ERP_UNAVAILABLE_LOCATION_ID`
-
-Those specific data-dependent cases are skipped with a reason when their optional fixture IDs are not configured. Other validation cases use generated invalid IDs or deliberately invalid request payloads. Tests create their own uniquely keyed purchase orders and receipts; they do not seed, update or delete records directly in PostgreSQL. Run only against the isolated QA database.
+Cross-business-unit isolation tests discover a matching record in another business unit through SELECT-only queries. If the QA database contains no second business unit with the required active supplier/product, only that cross-unit case is skipped. You can override discovery with `ERP_CROSS_UNIT_SUPPLIER_ID` or `ERP_CROSS_UNIT_PRODUCT_ID`. All created purchase orders, receipts and master-data fixtures are uniquely named and should be retained only in the isolated QA database.
 
 
 ## Inventory regression suite
@@ -186,7 +181,7 @@ The Inventory module suite is implemented under `tests/erp/inventory/`:
 - `inventory-validation.spec.js` — INV-VAL-001 through INV-VAL-019: malformed payloads, unsupported movement types, quantity and UUID validation, unavailable products/locations, variant rules, required unit cost/reason, invalid transfers and pagination and the currently unsupported OPENING movement type.
 - `inventory-test-support.js` — authenticated API helpers and SELECT-only database assertions.
 
-The tests use the authenticated Inventory API and the existing read-only PostgreSQL fixture. They do not insert, update or delete records directly in PostgreSQL. Movement tests create uniquely keyed stock transactions through the ERP API, so run them only against the isolated `kb_erp_qa` database. Tests requiring two locations or active variant data skip with an explicit reason when those fixtures are unavailable. Cross-business-unit isolation requires `ERP_CROSS_UNIT_PRODUCT_ID` to identify a product in another unit.
+The test support now provisions two active stock locations, a non-variant product and a variant product through authenticated ERP APIs when the QA business unit does not already have them. Movement tests create uniquely keyed stock transactions through the ERP API. No SQL writes are used. Cross-business-unit isolation discovers a product from another business unit with a SELECT-only query; that case is skipped only when the QA database has no second business unit with an active product. `ERP_CROSS_UNIT_PRODUCT_ID` can override the discovered ID.
 
 The ERP exposes inward, outward, adjustment and transfer movements. Although `OPENING` exists in the Prisma movement enum/service, it is not currently accepted by the stock-movement request schema; no passing opening-stock API test is claimed. Inventory valuation assertions cover the weighted-average cost persisted by the stock service. General-ledger posting for purchase receipts remains covered by the Procurement suite.
 
@@ -210,7 +205,7 @@ npm run test:inventory:headed
 
 - `inventory-ui-e2e.spec.js` — INV-UI-001 through INV-UI-007. These tests use the real login page and browser UI at `/inventory/stock` to load the stock screen, search/filter balances, record inward stock, record outward stock, record an adjustment increase, validate insufficient-stock prevention and transfer stock between locations.
 - UI-created transactions are checked with SELECT-only queries against the dedicated `kb_erp_qa` database. The tests do not write directly to PostgreSQL.
-- Scenarios discover active products and locations at runtime. Data-dependent tests skip with a clear reason if suitable product or stock fixtures are not available.
+- The UI fixture helper provisions a non-variant product, two locations and starting stock through the ERP APIs when required. Browser scenarios therefore do not depend on manually prepared stock balances. Credential/configuration failures remain explicit skips; test data is not inserted directly into PostgreSQL.
 
 The Inventory suite now follows the agreed three-layer architecture:
 
@@ -238,7 +233,8 @@ The Sales module suite is under `tests/erp/sales/` and retains the existing brow
 
 - `sale-001-gst-cash-e2e.spec.js` — SALE-001: browser login and GST cash invoice workflow, followed by read-only verification of the sale, payment, stock movement/ledger and posted accounting journals.
 - `sale-002-gst-partial-payment.spec.js` — SALE-002: browser-driven identified-customer GST invoice with a partial cash payment and balance/status checks.
-- `sales-advanced-business-e2e.spec.js` — SALE-ADV-001 to SALE-ADV-003: creates test products, variants, unit conversions and stock through the authenticated ERP APIs; then creates sales through the Sales API and reconciles persisted variant stock, converted base quantities, and material-remnant quantities in PostgreSQL.
+- `sales-advanced-business-e2e.spec.js` — SALE-ADV-001 to SALE-ADV-003: creates test products, variants, unit conversions and stock through authenticated ERP APIs; then creates sales through the Sales API and reconciles persisted variant stock, converted base quantities, and material-remnant quantities in PostgreSQL.
+- `sales-ui-advanced.spec.js` — SALE-UI-003 and SALE-UI-004: creates and sells a selected variant through the browser UI, and sells using a configured alternate unit while verifying base-stock conversion in PostgreSQL.
 - `sales-api-validation.spec.js` and `sales-api.spec.js` — unauthenticated access, malformed sale payload, invalid pagination and invalid invoice identifier checks.
 - `sales-test-support.js` — reusable sign-in, product/variant/unit setup, stock receipt and sale helpers. All fixture mutations go through supported ERP endpoints; no SQL writes are used.
 
@@ -261,7 +257,7 @@ npm run test:sales:validation
 npm run test:sales
 ```
 
-The advanced scenarios are implemented but have not been executed against the local ERP environment from this GitHub session. Treat them as ready for local execution, not as passing, until the test run completes. The existing SALE-001/002 UI scenarios remain the dedicated browser layer; the advanced variant, unit-conversion and remnant scenarios currently exercise the supported ERP APIs and validate their persisted effects in the database.
+The advanced API scenarios and the new variant/alternate-unit browser scenarios are implemented but have not been executed against the local ERP environment from this GitHub session. Treat them as ready for local execution, not as passing, until the test run completes. The remnant scenario remains API-driven with database verification.
 
 
 ## Accounting module automation
@@ -290,7 +286,7 @@ Authenticated tests use `ERP_ACCOUNTING_EMAIL`, `ERP_ACCOUNTING_PASSWORD`, and o
 
 The Financial Operations suite covers Cash & Bank, Expense Management, and Bank Reconciliation across three independent layers:
 
-- **UI E2E:** Create payment accounts, post receipts, create expense categories, record expenses, and verify the registers.
+- **UI E2E:** Create payment accounts, post receipts, create expense categories, record expenses, and verify the registers. Bank Reconciliation UI coverage now includes creating/completing a balanced statement and rejecting completion when the difference is non-zero.
 - **API:** Validate payment account-backed receipts, payments and transfers; expense posting and category validation; reconciliation matching, completion, duplicate matching and balance mismatch handling.
 - **Database:** Read-only checks for posted journal integrity, expense-to-ledger posting, reconciled statement balances, and payment-account ledger relationships.
 
