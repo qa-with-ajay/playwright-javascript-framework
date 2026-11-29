@@ -78,8 +78,12 @@ test.describe("Inventory business E2E regression",()=>{
   const r=await post(page,erpBaseURL,inward(x,y,"2","14.0000",{variantId:v.id}));expect(r.response.status()).toBe(201);expect(Number((await balance(db,x.id,y.id,v.id)).quantity)).toBeCloseTo(Number(b?.quantity||0)+2,6);
  });
  test("INV-E2E-016 · inventory API excludes another business unit product",async({page,erpBaseURL,db})=>{
-  const id=process.env.ERP_CROSS_UNIT_PRODUCT_ID;test.skip(!id,"Set ERP_CROSS_UNIT_PRODUCT_ID to a product belonging to another business unit.");
-  const source=await db.query('SELECT "sku" FROM "Product" WHERE "id"=$1',[id]);test.skip(!source.rows[0],"Configured cross-unit product ID does not exist in QA database.");
+  const current=await db.query('SELECT "businessUnitId" FROM "Product" WHERE "id"=$1',[p().id]);
+  const other=await db.query('SELECT "id","sku" FROM "Product" WHERE "businessUnitId"<>$1 AND "isActive"=true LIMIT 1',[current.rows[0].businessUnitId]);
+  const id=process.env.ERP_CROSS_UNIT_PRODUCT_ID || other.rows[0]?.id;
+  test.skip(!id,"The QA database needs an active product in a second business unit for this isolation test.");
+  const source=id===other.rows[0]?.id?other:await db.query('SELECT "id","sku" FROM "Product" WHERE "id"=$1',[id]);
+  test.skip(!source.rows[0],"Configured cross-unit product ID does not exist in QA database.");
   const r=await page.request.get(new URL("/api/inventory/products?page=1&pageSize=100&search="+encodeURIComponent(source.rows[0].sku),erpBaseURL).toString());
   expect(r.status()).toBe(200);expect((await r.json()).items.some(x=>x.id===id)).toBe(false);
  });
