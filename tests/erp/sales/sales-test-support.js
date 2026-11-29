@@ -146,5 +146,23 @@ export async function createApiSale(page, erpBaseURL, {
       }],
     },
   });
-  return { response, body: await response.json() };
+  const rawBody = await response.text();
+  if (!rawBody.trim()) {
+    throw new Error(
+      `POST /api/sales returned an empty response (HTTP ${response.status()} ${response.statusText()}). ` +
+      `Request: productId=${productId}, quantity=${quantity}, variantId=${variantId ?? "none"}, saleUnit=${saleUnit ?? "default"}. ` +
+      "Check the ERP server terminal for the route/runtime error.",
+    );
+  }
+
+  let body;
+  try {
+    body = JSON.parse(rawBody);
+  } catch {
+    throw new Error(
+      `POST /api/sales returned non-JSON content (HTTP ${response.status()} ${response.statusText()}). ` +
+      `Response preview: ${rawBody.slice(0, 1000)}`,
+    );
+  }
+  return { response, body };
 }
