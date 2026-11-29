@@ -21,7 +21,7 @@ export async function createPaymentAccount(page, erpBaseURL, {
   const raw = await response.text();
   let body = {};
   try { body = raw ? JSON.parse(raw) : {}; } catch {}
-  expect(response.status(), `Payment account creation failed: HTTP \${response.status()} \${raw}`).toBe(201);
+  expect(response.status(), `Payment account creation failed: HTTP ${response.status()} ${raw}`).toBe(201);
   return body.account;
 }
 
@@ -35,10 +35,10 @@ export async function createExpenseCategory(page, erpBaseURL, {
   const raw = await response.text();
   let body = {};
   try { body = raw ? JSON.parse(raw) : {}; } catch {}
-  expect(response.status(), `Expense category creation failed: HTTP \${response.status()} \${raw}`).toBe(201);
+  expect(response.status(), `Expense category creation failed: HTTP ${response.status()} ${raw}`).toBe(201);
   return body.category;
 }
 
 export function randomIdempotencyKey(prefix = "PW-FIN") {
-  return `\${prefix}-\${randomUUID()}`;
+  return `${prefix}-${randomUUID()}`;
 }
