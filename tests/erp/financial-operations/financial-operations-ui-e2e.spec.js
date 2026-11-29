@@ -36,7 +36,7 @@ test.describe("Financial Operations UI E2E · Cash & Bank and Expenses", () => {
     await page.getByLabel("From account").selectOption(bank.id);
     await page.getByLabel("Offset ledger account").selectOption(incomeLedger.id);
     await page.getByLabel("Amount").fill("875.00");
-    await page.getByLabel("Date").fill(date);
+    await page.getByRole('textbox', { name: 'Date', exact: true }).fill(date);
     await page.getByLabel("Narration").fill(accountingToken("UI customer receipt"));
     await page.getByLabel("Reference (optional)").fill("UI-PW-RECEIPT");
     await page.getByRole("button", { name: "Post transaction" }).click();

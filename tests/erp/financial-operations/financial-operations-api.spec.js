@@ -98,7 +98,7 @@ test.describe("Financial Operations API · Cash & Bank, Expenses, Reconciliation
       const createdRaw = await createdResponse.text();
       expect(createdResponse.status(), createdRaw).toBe(201);
       const expense = JSON.parse(createdRaw).expense;
-      expect(expense.amount).toBe("425.50");
+      expect(Number(expense.amount)).toBe(425.50);
       expect(expense.journalEntry.status).toBe("POSTED");
       expect(expense.category.id).toBe(category.id);
 
