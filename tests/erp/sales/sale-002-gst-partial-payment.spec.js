@@ -1,3 +1,4 @@
+import { faker } from "@faker-js/faker";
 import { test, expect } from "../../../fixtures/erp-fixtures.js";
 
 const salesEmail = process.env.ERP_SALES_EMAIL || process.env.ERP_ADMIN_EMAIL;
@@ -69,15 +70,14 @@ test.describe("SALE-002 · GST partial-payment sale", () => {
     await page.getByLabel("Stock location").selectOption(location.id);
     await page.getByLabel("Invoice Type").selectOption("GST");
 
-    const uniqueSuffix = Date.now();
-    const customerName = `PW Partial Customer ${uniqueSuffix}`;
-    const customerPhone = `9${String(uniqueSuffix).slice(-9)}`;
+    const customerName = faker.person.fullName();
+    const customerPhone = faker.phone.number({style:'mobile'})
 
     await page.getByLabel("Mobile number or customer name").fill(customerName);
     await expect(page.getByText("No registered customer found.", { exact: false })).toBeVisible({ timeout: 10_000 });
     await page.getByRole("button", { name: "New Customer" }).click();
-    await page.getByLabel("Customer name").fill(customerName);
-    await page.getByLabel("Mobile number").fill(customerPhone);
+    await page.getByLabel("Customer name", {exact:true}).fill(customerName);
+    await page.getByLabel("Mobile number", {exact:true}).fill(customerPhone);
 
     const productSearch = page.getByPlaceholder("Search product name, SKU or barcode…").first();
     await productSearch.fill(product.name);
