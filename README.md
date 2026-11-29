@@ -282,6 +282,34 @@ npm run test:accounting:headed
 
 Authenticated tests use `ERP_ACCOUNTING_EMAIL`, `ERP_ACCOUNTING_PASSWORD`, and optionally `ERP_ACCOUNTING_ROLE_CODE`; they fall back to the ERP admin credentials. Database checks require `DATABASE_URL` pointing to `kb_erp_qa` and `ENABLE_DB_VERIFICATION=true`. The database fixture permits SELECT-only queries.
 
+## Phase 1 — Close existing module gaps
+
+Phase 1 consolidates the current module-level regression coverage and makes its fixture requirements explicit:
+
+- **Procurement:** API-created supplier/product/location fixtures; base-unit, active-variant and purchase-unit conversion fixtures; inactive supplier/product/location/variant rejection; cross-business-unit supplier/product/location isolation; purchase order → receipt → inventory/accounting checks.
+- **Inventory:** API-created active locations, non-variant and active-variant products; isolated inactive product/location/variant validation; stock movement, transfer, valuation, idempotency and ledger-to-balance checks. Cross-business-unit product isolation remains data-dependent if the QA database has no second business unit.
+- **Sales:** browser coverage for variant sales, alternate-unit sales, later balance collection and customer returns, with database assertions for stock allocation, payment journals and restored stock. Existing GST cash and partial-payment UI scenarios remain in the suite.
+- **Financial Operations:** browser coverage for cash/bank receipts, expenses, balanced bank reconciliation and rejection of an unbalanced reconciliation; reconciliation status and matched-item persistence are asserted.
+- **Accounting:** existing UI, API and database regression suites remain part of the Phase 1 run.
+
+Run all Phase 1 module suites serially against the isolated QA environment:
+
+```powershell
+npm run test:phase1
+```
+
+Run individual suites when diagnosing a failure:
+
+```powershell
+npm run test:procurement
+npm run test:inventory
+npm run test:sales
+npm run test:accounting
+npm run test:financial-operations
+```
+
+The test fixtures use authenticated ERP APIs for setup and SELECT-only database queries for verification. Do not point these suites at production data. Credential-dependent UI suites and cross-business-unit cases can still be skipped when their documented prerequisites are unavailable; review the Playwright summary and resolve every skip before declaring Phase 1 verified.
+
 ## Financial Operations Automation
 
 The Financial Operations suite covers Cash & Bank, Expense Management, and Bank Reconciliation across three independent layers:
