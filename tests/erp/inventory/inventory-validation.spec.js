@@ -22,4 +22,9 @@ test.describe("Inventory validation regression",()=>{
  test("INV-VAL-016 · rejects transfer to same location",async({page,erpBaseURL})=>{need(test,p()&&l(),"Product and location required.");expect((await post(page,erpBaseURL,{type:"TRANSFER",productId:p().id,sourceLocationId:l().id,destinationLocationId:l().id,quantity:"1",idempotencyKey:randomUUID()})).response.status()).toBe(400);});
  test("INV-VAL-017 · rejects transfer with insufficient source quantity",async({page,erpBaseURL})=>{need(test,p()&&f.locations.length>1,"Product and two locations required.");expect((await post(page,erpBaseURL,{type:"TRANSFER",productId:p().id,sourceLocationId:f.locations[0].id,destinationLocationId:f.locations[1].id,quantity:"999999",idempotencyKey:randomUUID()})).response.status()).toBe(409);});
  test("INV-VAL-018 · rejects invalid stock list pagination",async({page,erpBaseURL})=>{const r=await page.request.get(new URL("/api/inventory/stock?page=0&pageSize=101",erpBaseURL).toString());expect(r.status()).toBe(400);});
+ test("INV-VAL-019 · rejects OPENING movement because it is not in the API request contract",async({page,erpBaseURL})=>{
+  const r=await post(page,erpBaseURL,{type:"OPENING",productId:randomUUID(),locationId:randomUUID(),quantity:"1",unitCost:"10.0000",idempotencyKey:randomUUID()});
+  expect(r.response.status()).toBe(400);
+ });
+
 });
