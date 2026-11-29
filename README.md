@@ -204,3 +204,29 @@ npm run test:inventory:business
 npm run test:inventory:validation
 npm run test:inventory:headed
 ```
+
+
+### Inventory UI end-to-end layer
+
+- `inventory-ui-e2e.spec.js` — INV-UI-001 through INV-UI-006. These tests use the real login page and browser UI at `/inventory/stock` to load the stock screen, search/filter balances, record inward stock, record outward stock, record an adjustment increase and validate insufficient-stock prevention.
+- UI-created transactions are checked with SELECT-only queries against the dedicated `kb_erp_qa` database. The tests do not write directly to PostgreSQL.
+- Scenarios discover active products and locations at runtime. Data-dependent tests skip with a clear reason if suitable product or stock fixtures are not available.
+
+The Inventory suite now follows the agreed three-layer architecture:
+
+1. **UI E2E:** `inventory-ui-e2e.spec.js` — browser-driven workflows.
+2. **API:** `inventory-business-e2e.spec.js` and `inventory-validation.spec.js` — business rules, contracts, validation and error handling.
+3. **Database:** SELECT-only assertions in the suites — persisted stock balances, average cost and ledger entries.
+
+Run only against the isolated QA environment:
+
+```powershell
+$env:ENV = "qa"
+npm run test:inventory:ui
+npm run test:inventory:business
+npm run test:inventory:validation
+# Or run all three layers:
+npm run test:inventory
+```
+
+The UI test suite has been added to the repository but has not been executed against the user's local ERP instance in this environment. Run it locally and review any data-dependent skips or application-specific failures before treating the scenarios as passing.
