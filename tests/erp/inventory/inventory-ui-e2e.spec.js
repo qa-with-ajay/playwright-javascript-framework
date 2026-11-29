@@ -180,25 +180,22 @@ test.describe("INV-UI · Inventory browser end-to-end", () => {
     await openStock(page, erpBaseURL);
     const fixtures = await ensureUiFixtures(page, erpBaseURL);
     await page.reload();
-    const existingBalances = await stock(page, erpBaseURL);
-    const existing = existingBalances.find((item) => Number(item.quantity) >= 1 && item.variant == null);
-    expect(existing, "UI fixture seeding should provide positive stock").toBeTruthy();
-
-    const product = fixtures.products.find((item) => item.id === existing.product.id);
+    const product = nonVariantProduct(fixtures);
+    const location = fixtures.locations[0];
     expect(product).toBeTruthy();
 
-    const before = await readBalance(db, product.id, existing.location.id);
+    const before = await readBalance(db, product.id, location.id);
     const beforeQuantity = Number(before?.quantity ?? 0);
     expect(beforeQuantity).toBeGreaterThanOrEqual(1);
     const reference = `PW-INV-UI-OUT-${randomUUID()}`;
 
     await page.getByLabel("Movement type").selectOption("OUTWARD");
-    await setCommonMovementFields(page, product, existing.location, reference, "1");
+    await setCommonMovementFields(page, product, location, reference, "1");
     await page.getByLabel("Outward reason (optional)").selectOption("Internal Use");
     await confirmMovement(page, "Stock outward recorded");
 
     await expect.poll(async () => {
-      const after = await readBalance(db, product.id, existing.location.id);
+      const after = await readBalance(db, product.id, location.id);
       return Number(after?.quantity ?? 0);
     }, { timeout: 15_000 }).toBeCloseTo(beforeQuantity - 1, 5);
 
@@ -249,15 +246,14 @@ test.describe("INV-UI · Inventory browser end-to-end", () => {
     await openStock(page, erpBaseURL);
     const fixtures = await ensureUiFixtures(page, erpBaseURL);
     await page.reload();
-    const existingBalances = await stock(page, erpBaseURL);
-    const existing = existingBalances.find((item) => item.variant == null && Number(item.quantity) > 0);
+    const product = nonVariantProduct(fixtures);
+    const location = fixtures.locations[0];
+    const existingBalances = await stock(page, erpBaseURL, location.id, product.sku);
+    const existing = existingBalances.find((item) => item.product?.id === product.id && item.variant == null);
     expect(existing, "UI fixture seeding should provide positive stock").toBeTruthy();
 
-    const product = fixtures.products.find((item) => item.id === existing.product.id);
-    expect(product).toBeTruthy();
-
     await page.getByLabel("Movement type").selectOption("OUTWARD");
-    await setCommonMovementFields(page, product, existing.location, `PW-INV-UI-INSUFFICIENT-${randomUUID()}`, String(Number(existing.quantity) + 1));
+    await setCommonMovementFields(page, product, location, `PW-INV-UI-INSUFFICIENT-${randomUUID()}`, String(Number(existing.quantity) + 1));
     await expect(page.getByRole("alert").filter({ hasText: "Insufficient stock at the selected source" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Record movement" })).toBeDisabled();
   });
@@ -266,18 +262,10 @@ test.describe("INV-UI · Inventory browser end-to-end", () => {
     await openStock(page, erpBaseURL);
     const fixtures = await ensureUiFixtures(page, erpBaseURL);
     await page.reload();
-    const existingBalances = await stock(page, erpBaseURL);
-    const sourceBalance = existingBalances.find((item) =>
-      item.variant == null &&
-      Number(item.quantity) >= 1 &&
-      fixtures.locations.some((location) => location.id === item.location.id) &&
-      fixtures.locations.some((location) => location.id !== item.location.id)
-    );
-    expect(sourceBalance, "UI fixture seeding should provide source stock and a second location").toBeTruthy();
-    const product = fixtures.products.find((item) => item.id === sourceBalance.product.id);
-    expect(product).toBeTruthy();
-    const source = fixtures.locations.find((item) => item.id === sourceBalance.location.id);
-    const destination = fixtures.locations.find((item) => item.id !== source.id);
+    const product = nonVariantProduct(fixtures);
+    const source = fixtures.locations[0];
+    const destination = fixtures.locations[1];
+    expect(product && source && destination, "UI fixture seeding should provide a product and two locations").toBeTruthy();
     const sourceBefore = Number((await readBalance(db, product.id, source.id))?.quantity ?? 0);
     const destinationBefore = Number((await readBalance(db, product.id, destination.id))?.quantity ?? 0);
     expect(sourceBefore).toBeGreaterThanOrEqual(1);
