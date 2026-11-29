@@ -145,6 +145,61 @@ test.describe("Sales advanced browser E2E · variants and alternate units", () =
     expect(journals.rows.every((item) => Number(item.debit) === Number(item.credit))).toBe(true);
   });
 
+  test("SALE-UI-006 records a customer return and restores the original stock source", async ({ page, erpBaseURL, db }) => {
+    const location = await getSalesLocation(page, erpBaseURL);
+    const product = await createTestProduct(page, erpBaseURL, {
+      name: uniqueToken("PW Sales Return UI"),
+      productType: "STANDARD",
+      baseUnit: "PCS",
+      sellingPrice: "125.00",
+      gstPercentage: "0",
+    });
+    await receiveTestStock(page, erpBaseURL, {
+      productId: product.id, locationId: location.id, quantity: 2, unitCost: "40.00",
+    });
+
+    await openSales(page, erpBaseURL, location);
+    await selectProduct(page, product);
+    await page.getByPlaceholder("Quantity to take").fill("1");
+    const saleId = await completeCashSale(page, 125);
+
+    const soldBalance = await db.query(
+      'SELECT "quantity" FROM "StockBalance" WHERE "productId" = $1 AND "locationId" = $2 AND "variantId" IS NULL',
+      [product.id, location.id],
+    );
+    expect(Number(soldBalance.rows[0].quantity)).toBe(1);
+
+    await page.getByRole("heading", { name: "Sales returns" }).waitFor();
+    await page.getByRole("button", { name: "Create sales return" }).click();
+    await page.getByLabel("Stock location *").selectOption(location.id);
+    await page.getByLabel("Reason *").fill("Customer returned the item");
+    await page.getByLabel("Return quantity from Standard stock").fill("1");
+    await page.getByRole("button", { name: "Record return" }).click();
+    await expect(page.getByRole("status")).toContainText("recorded.");
+
+    const returnResponse = await page.request.get(new URL(`/api/sales/${saleId}/returns`, erpBaseURL).toString());
+    expect(returnResponse.status()).toBe(200);
+    const returnSummary = await returnResponse.json();
+    expect(Number(returnSummary.returnedAmount)).toBe(125);
+    expect(Number(returnSummary.creditBalance)).toBe(125);
+    expect(returnSummary.returns).toHaveLength(1);
+    expect(returnSummary.returns[0].lines).toHaveLength(1);
+    expect(returnSummary.returns[0].lines[0].disposition).toBe("RESTOCK");
+
+    const returnedBalance = await db.query(
+      'SELECT "quantity" FROM "StockBalance" WHERE "productId" = $1 AND "locationId" = $2 AND "variantId" IS NULL',
+      [product.id, location.id],
+    );
+    expect(Number(returnedBalance.rows[0].quantity)).toBe(2);
+    const persistedReturn = await db.query(
+      'SELECT sr."id", sr."total", srl."quantity", srl."disposition" FROM "SaleReturn" sr JOIN "SaleReturnLine" srl ON srl."saleReturnId" = sr."id" WHERE sr."saleId" = $1',
+      [saleId],
+    );
+    expect(persistedReturn.rows).toHaveLength(1);
+    expect(Number(persistedReturn.rows[0].quantity)).toBe(1);
+    expect(persistedReturn.rows[0].disposition).toBe("RESTOCK");
+  });
+
   test("SALE-UI-004 sells in an alternate configured unit and converts stock allocation to base units", async ({ page, erpBaseURL, db }) => {
     const location = await getSalesLocation(page, erpBaseURL);
     const product = await createTestProduct(page, erpBaseURL, {
