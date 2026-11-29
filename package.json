@@ -27,7 +27,12 @@
     "test:inventory:business": "playwright test tests/erp/inventory/inventory-business-e2e.spec.js",
     "test:inventory:validation": "playwright test tests/erp/inventory/inventory-validation.spec.js",
     "test:inventory:ui": "playwright test tests/erp/inventory/inventory-ui-e2e.spec.js",
-    "test:inventory:headed": "playwright test tests/erp/inventory --headed"
+    "test:inventory:headed": "playwright test tests/erp/inventory --headed",
+    "test:sales": "playwright test tests/erp/sales",
+    "test:sales:ui": "playwright test tests/erp/sales/sale-001-gst-cash-e2e.spec.js tests/erp/sales/sale-002-gst-partial-payment.spec.js",
+    "test:sales:business": "playwright test tests/erp/sales/sales-advanced-business-e2e.spec.js",
+    "test:sales:validation": "playwright test tests/erp/sales/sales-api-validation.spec.js",
+    "test:sales:headed": "playwright test tests/erp/sales --headed"
   },
   "devDependencies": {
     "@playwright/test": "^1.58.2",
