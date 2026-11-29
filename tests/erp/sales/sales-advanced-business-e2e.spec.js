@@ -143,7 +143,7 @@ test.describe("Sales advanced inventory allocation · API + database reconciliat
     expect(consumed.response.status(), JSON.stringify(consumed.body)).toBe(201);
 
     const remnantDb = await db.query(
-      'SELECT r."quantity"::text AS quantity, r."unit", r."status" FROM "Remnant" r WHERE r."id" = $1',
+      'SELECT r."quantity"::text AS quantity, r."unit", r."status" FROM "MaterialRemnant" r WHERE r."id" = $1',
       [remnant.id],
     );
     expect(remnantDb.rows).toHaveLength(1);
