@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { test, expect } from "../../../fixtures/db-fixtures.js";
 import { requireInventoryCredentials,inventorySession,inventoryFixtures,nonVariantProduct,variantProduct,payload,inward,post,balance,ledger,stock,movements,activeVariant,need } from "./inventory-test-support.js";
 test.describe.configure({mode:"serial"});
@@ -29,22 +30,25 @@ test.describe("Inventory business E2E regression",()=>{
   need(test,p()&&l()&&l2(),"Non-variant product and two active locations required.");const x=p(),a=l(),b=l2();
   expect((await post(page,erpBaseURL,inward(x,a,"10","20.0000"))).response.status()).toBe(201);
   const ba=await balance(db,x.id,a.id),bb=await balance(db,x.id,b.id);
-  const r=await post(page,erpBaseURL,{type:"TRANSFER",productId:x.id,sourceLocationId:a.id,destinationLocationId:b.id,quantity:"4",idempotencyKey:crypto.randomUUID()});
+  const r=await post(page,erpBaseURL,{type:"TRANSFER",productId:x.id,sourceLocationId:a.id,destinationLocationId:b.id,quantity:"4",idempotencyKey:randomUUID()});
   expect(r.response.status()).toBe(201);expect(Number((await balance(db,x.id,a.id)).quantity)).toBeCloseTo(Number(ba.quantity)-4,6);expect(Number((await balance(db,x.id,b.id)).quantity)).toBeCloseTo(Number(bb?.quantity||0)+4,6);
   const rows=await ledger(db,r.body.movementId);expect(rows).toHaveLength(2);expect(rows.reduce((s,z)=>s+Number(z.quantityDelta),0)).toBeCloseTo(0,6);
  });
  test("INV-E2E-006 · transfer preserves weighted average cost at destination",async({page,erpBaseURL,db})=>{
   need(test,p()&&l()&&l2(),"Product and two active locations required.");const x=p(),a=l(),b=l2();
   expect((await post(page,erpBaseURL,inward(x,a,"5","18.0000"))).response.status()).toBe(201);
-  const r=await post(page,erpBaseURL,{type:"TRANSFER",productId:x.id,sourceLocationId:a.id,destinationLocationId:b.id,quantity:"2",idempotencyKey:crypto.randomUUID()});expect(r.response.status()).toBe(201);
-  expect(Number((await balance(db,x.id,b.id)).averageCost)).toBeCloseTo(18,4);
+  const sourceBefore=await balance(db,x.id,a.id),destBefore=await balance(db,x.id,b.id);
+  const sourceQty=Number(sourceBefore?.quantity||0),sourceCost=Number(sourceBefore?.averageCost||0),destQty=Number(destBefore?.quantity||0),destCost=Number(destBefore?.averageCost||0);
+  const r=await post(page,erpBaseURL,{type:"TRANSFER",productId:x.id,sourceLocationId:a.id,destinationLocationId:b.id,quantity:"2",idempotencyKey:randomUUID()});expect(r.response.status()).toBe(201);
+  const expected=(destQty*destCost+2*sourceCost)/(destQty+2);
+  expect(Number((await balance(db,x.id,b.id)).averageCost)).toBeCloseTo(expected,4);
  });
  test("INV-E2E-007 · prevents negative stock on outward movement",async({page,erpBaseURL,db})=>{
   need(test,p()&&l(),"Product and location required.");const x=p(),y=l(),b=await balance(db,x.id,y.id),old=Number(b?.quantity||0);
   const r=await post(page,erpBaseURL,payload(x,y,"OUTWARD",String(old+100000)));expect(r.response.status()).toBe(409);expect(Number((await balance(db,x.id,y.id))?.quantity||0)).toBe(old);
  });
  test("INV-E2E-008 · prevents transfer beyond source balance",async({page,erpBaseURL})=>{
-  need(test,p()&&l()&&l2(),"Product and two locations required.");const r=await post(page,erpBaseURL,{type:"TRANSFER",productId:p().id,sourceLocationId:l().id,destinationLocationId:l2().id,quantity:"999999",idempotencyKey:crypto.randomUUID()});expect(r.response.status()).toBe(409);
+  need(test,p()&&l()&&l2(),"Product and two locations required.");const r=await post(page,erpBaseURL,{type:"TRANSFER",productId:p().id,sourceLocationId:l().id,destinationLocationId:l2().id,quantity:"999999",idempotencyKey:randomUUID()});expect(r.response.status()).toBe(409);
  });
  test("INV-E2E-009 · recalculates weighted average cost after inward",async({page,erpBaseURL,db})=>{
   need(test,p()&&l(),"Product and location required.");const x=p(),y=l(),b=await balance(db,x.id,y.id),q=5,c=23.5,old=Number(b?.quantity||0),cost=Number(b?.averageCost||0);
@@ -73,8 +77,18 @@ test.describe("Inventory business E2E regression",()=>{
   need(test,variantProduct(f)&&l(),"Active variant product and location required.");const x=variantProduct(f),v=await activeVariant(page,erpBaseURL,x);need(test,v,"Active variant fixture required.");const y=l(),b=await balance(db,x.id,y.id,v.id);
   const r=await post(page,erpBaseURL,inward(x,y,"2","14.0000",{variantId:v.id}));expect(r.response.status()).toBe(201);expect(Number((await balance(db,x.id,y.id,v.id)).quantity)).toBeCloseTo(Number(b?.quantity||0)+2,6);
  });
- test("INV-E2E-016 · inventory API excludes another business unit product",async({page,erpBaseURL})=>{
+ test("INV-E2E-016 · inventory API excludes another business unit product",async({page,erpBaseURL,db})=>{
   const id=process.env.ERP_CROSS_UNIT_PRODUCT_ID;test.skip(!id,"Set ERP_CROSS_UNIT_PRODUCT_ID to a product belonging to another business unit.");
-  const r=await page.request.get(new URL("/api/inventory/products?page=1&pageSize=100",erpBaseURL).toString());expect(r.status()).toBe(200);expect((await r.json()).items.some(x=>x.id===id)).toBe(false);
+  const source=await db.query('SELECT "sku" FROM "Product" WHERE "id"=$1',[id]);test.skip(!source.rows[0],"Configured cross-unit product ID does not exist in QA database.");
+  const r=await page.request.get(new URL("/api/inventory/products?page=1&pageSize=100&search="+encodeURIComponent(source.rows[0].sku),erpBaseURL).toString());
+  expect(r.status()).toBe(200);expect((await r.json()).items.some(x=>x.id===id)).toBe(false);
  });
+ test("INV-E2E-017 · stock balance reconciles to cumulative stock ledger quantity",async({page,erpBaseURL,db})=>{
+  need(test,p()&&l(),"Product and location required.");const x=p(),y=l(),ref="PW-INV-RECON-"+Date.now();
+  const r=await post(page,erpBaseURL,inward(x,y,"2","13.0000",{reference:ref}));expect(r.response.status()).toBe(201);
+  const total=await db.query('SELECT COALESCE(SUM("quantityDelta"),0)::numeric AS "ledgerQuantity" FROM "StockLedgerEntry" WHERE "productId"=$1 AND "locationId"=$2 AND "variantId" IS NULL AND "stockKind"=\'STANDARD\'',[x.id,y.id]);
+  const current=await balance(db,x.id,y.id);
+  expect(Number(current.quantity)).toBeCloseTo(Number(total.rows[0].ledgerQuantity),6);
+ });
+
 });
