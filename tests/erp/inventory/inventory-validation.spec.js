@@ -41,10 +41,11 @@ test.describe("Inventory validation regression",()=>{
   expect(response.response.status()).toBe(400);
  });
  test("INV-VAL-019c · rejects an inactive product variant",async({page,erpBaseURL})=>{
-  const product=variantProduct(f);expect(product,"Inventory fixture must provide a variant product").toBeTruthy();
   const token=randomUUID();
-  const created=await page.request.post(new URL(`/api/inventory/products/${product.id}/variants`,erpBaseURL).toString(),{data:{attributes:{Finish:`Inactive-${token.slice(0,8)}`}}});
-  const raw=await created.text();expect(created.status(),raw).toBe(201);const variant=JSON.parse(raw);
+  const createdProduct=await page.request.post(new URL("/api/inventory/products",erpBaseURL).toString(),{data:{name:`PW Inactive Variant Product ${token.slice(0,8)}`,sku:`PW-INACTIVE-VAR-${token.replace(/-/g,"").slice(0,10)}`,productType:"STANDARD",baseUnit:"PCS",sellingPrice:"100.00",gstPercentage:"0",minimumStock:"0"}});
+  const productRaw=await createdProduct.text();expect(createdProduct.status(),productRaw).toBe(201);const product=JSON.parse(productRaw);
+  const createdVariant=await page.request.post(new URL(`/api/inventory/products/${product.id}/variants`,erpBaseURL).toString(),{data:{attributes:{Finish:`Inactive-${token.slice(0,8)}`}}});
+  const raw=await createdVariant.text();expect(createdVariant.status(),raw).toBe(201);const variant=JSON.parse(raw);
   const disabled=await page.request.patch(new URL(`/api/inventory/products/${product.id}/variants/${variant.id}`,erpBaseURL).toString(),{data:{isActive:false}});
   expect(disabled.status(),await disabled.text()).toBe(200);
   const response=await post(page,erpBaseURL,inward(product,l(),"1","10.0000",{variantId:variant.id}));
