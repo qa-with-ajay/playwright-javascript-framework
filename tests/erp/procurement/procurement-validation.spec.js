@@ -74,6 +74,19 @@ test.describe("Procurement request validation and isolation", () => {
     expect(r.response.status()).toBe(400); await expectNoOrderSideEffect(db,before);
   });
 
+  test("PRC-VAL-005b · inactive product variant is rejected",async({page,erpBaseURL,db})=>{
+    const p=fixtures.products.find(x=>x.variants?.length);
+    expect(p, "Procurement fixture must include a variant product").toBeTruthy();
+    const token=randomUUID();
+    const created=await page.request.post(new URL(`/api/inventory/products/${p.id}/variants`,erpBaseURL).toString(),{data:{attributes:{Finish:`Inactive-${token.slice(0,8)}`}}});
+    const raw=await created.text();expect(created.status(),raw).toBe(201);const variant=JSON.parse(raw);
+    const disabled=await page.request.patch(new URL(`/api/inventory/products/${p.id}/variants/${variant.id}`,erpBaseURL).toString(),{data:{isActive:false}});
+    expect(disabled.status(),await disabled.text()).toBe(200);
+    const before=await orderCount(db);
+    const r=await createOrder(page,erpBaseURL,orderPayload(supplier(),[{product:p,variantId:variant.id}]));
+    expect(r.response.status()).toBe(400);await expectNoOrderSideEffect(db,before);
+  });
+
   test("PRC-VAL-006 · unsupported purchase unit is rejected",async({page,erpBaseURL,db})=>{
     const p=product(); expect(p, "Procurement fixture must include a base-unit product").toBeTruthy();
     const unsupported=["PCS","SQFT","BOX","RFT","ROLL","METER","KG","LITRE","BUNDLE","SET"].find(u=>u!==p.baseUnit && !(p.unitConversions||[]).some(c=>c.unit===u));
