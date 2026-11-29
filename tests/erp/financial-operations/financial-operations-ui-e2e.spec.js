@@ -1,0 +1,83 @@
+import { test, expect } from "../../../fixtures/erp-fixtures.js";
+import {
+  accountingEmail, accountingPassword, signInForAccounting, accountingToken,
+  businessDateString, getOpenAccountingPeriod, createAccountingAccount,
+  createPaymentAccount,
+} from "./financial-operations-test-support.js";
+
+test.describe("Financial Operations UI E2E · Cash & Bank and Expenses", () => {
+  test.beforeEach(async ({ page, erpBaseURL }) => {
+    test.skip(!accountingEmail || !accountingPassword,
+      "Configure ERP_ACCOUNTING_EMAIL / ERP_ACCOUNTING_PASSWORD or ERP_ADMIN_EMAIL / ERP_ADMIN_PASSWORD.");
+    await signInForAccounting(page, erpBaseURL);
+  });
+
+  test("creates a bank account, posts a receipt and displays it in the cash book", async ({ page, erpBaseURL }) => {
+    const date = businessDateString();
+    await getOpenAccountingPeriod(page, erpBaseURL, date);
+    const bankLedger = await createAccountingAccount(page, erpBaseURL, { type: "ASSET", name: accountingToken("UI bank ledger") });
+    const incomeLedger = await createAccountingAccount(page, erpBaseURL, { type: "INCOME", name: accountingToken("UI receipt ledger") });
+
+    await page.goto(new URL("/financial/cash-bank", erpBaseURL).toString());
+    await expect(page.getByRole("heading", { name: "Cash & Bank" })).toBeVisible();
+    await page.getByLabel("Account name").fill(accountingToken("UI bank account"));
+    await page.getByLabel("Type").selectOption("BANK");
+    await page.getByLabel("Ledger account").selectOption(bankLedger.id);
+    await page.getByLabel("Bank name").fill("Automation Bank");
+    await page.getByRole("button", { name: "Create account" }).click();
+    await expect(page.getByRole("status")).toContainText("Payment account created.");
+
+    const accountsResponse = await page.request.get(new URL("/api/financial/payment-accounts", erpBaseURL).toString());
+    const accounts = (await accountsResponse.json()).accounts;
+    const bank = accounts.find((item) => item.ledgerAccountId === bankLedger.id);
+    expect(bank).toBeTruthy();
+
+    await page.getByLabel("Transaction type").selectOption("RECEIPT");
+    await page.getByLabel("From account").selectOption(bank.id);
+    await page.getByLabel("Offset ledger account").selectOption(incomeLedger.id);
+    await page.getByLabel("Amount").fill("875.00");
+    await page.getByLabel("Date").fill(date);
+    await page.getByLabel("Narration").fill(accountingToken("UI customer receipt"));
+    await page.getByLabel("Reference (optional)").fill("UI-PW-RECEIPT");
+    await page.getByRole("button", { name: "Post transaction" }).click();
+    await expect(page.getByRole("status")).toContainText("Cash/bank transaction posted to the ledger.");
+    await expect(page.getByRole("heading", { name: "Cash book / Bank book" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "RECEIPT" })).toBeVisible();
+    await expect(page.getByText("UI-PW-RECEIPT")).toBeVisible();
+  });
+
+  test("creates an expense category and records an expense through the UI", async ({ page, erpBaseURL }) => {
+    const date = businessDateString();
+    await getOpenAccountingPeriod(page, erpBaseURL, date);
+    const bankLedger = await createAccountingAccount(page, erpBaseURL, { type: "ASSET", name: accountingToken("UI expense bank") });
+    const expenseLedger = await createAccountingAccount(page, erpBaseURL, { type: "EXPENSE", name: accountingToken("UI expense ledger") });
+    const bank = await createPaymentAccount(page, erpBaseURL, { type: "BANK", ledgerAccountId: bankLedger.id });
+
+    await page.goto(new URL("/financial/expenses", erpBaseURL).toString());
+    await expect(page.getByRole("heading", { name: "Expense Management" })).toBeVisible();
+
+    const categoryName = accountingToken("UI Marketing");
+    await page.getByLabel("Category name").fill(categoryName);
+    await page.getByLabel("Expense ledger account").selectOption(expenseLedger.id);
+    await page.getByRole("button", { name: "Add category" }).click();
+    await expect(page.getByRole("status")).toContainText("Expense category created.");
+
+    const categoryResponse = await page.request.get(new URL("/api/financial/expenses/categories", erpBaseURL).toString());
+    const categories = (await categoryResponse.json()).categories;
+    const category = categories.find((item) => item.name === categoryName);
+    expect(category).toBeTruthy();
+
+    await page.getByLabel("Expense category").selectOption(category.id);
+    await page.getByLabel("Paid from").selectOption(bank.id);
+    await page.getByLabel("Expense date").fill(date);
+    await page.getByLabel("Amount (₹)").fill("325.75");
+    const description = accountingToken("UI office expense");
+    await page.getByLabel("Description").fill(description);
+    await page.getByLabel("Bill / reference number").fill("UI-PW-EXPENSE");
+    await page.getByRole("button", { name: "Record & post expense" }).click();
+    await expect(page.getByRole("status")).toContainText("Expense recorded and posted to the General Ledger.");
+    await expect(page.getByRole("heading", { name: "Expense register" })).toBeVisible();
+    await expect(page.getByText(description)).toBeVisible();
+    await expect(page.getByText("UI-PW-EXPENSE")).toBeVisible();
+  });
+});

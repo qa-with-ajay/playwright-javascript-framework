@@ -285,3 +285,23 @@ npm run test:accounting:headed
 ```
 
 Authenticated tests use `ERP_ACCOUNTING_EMAIL`, `ERP_ACCOUNTING_PASSWORD`, and optionally `ERP_ACCOUNTING_ROLE_CODE`; they fall back to the ERP admin credentials. Database checks require `DATABASE_URL` pointing to `kb_erp_qa` and `ENABLE_DB_VERIFICATION=true`. The database fixture permits SELECT-only queries.
+
+## Financial Operations Automation
+
+The Financial Operations suite covers Cash & Bank, Expense Management, and Bank Reconciliation across three independent layers:
+
+- **UI E2E:** Create payment accounts, post receipts, create expense categories, record expenses, and verify the registers.
+- **API:** Validate payment account-backed receipts, payments and transfers; expense posting and category validation; reconciliation matching, completion, duplicate matching and balance mismatch handling.
+- **Database:** Read-only checks for posted journal integrity, expense-to-ledger posting, reconciled statement balances, and payment-account ledger relationships.
+
+Run the suite:
+
+```powershell
+npm run test:financial-operations:api
+npm run test:financial-operations:ui
+npm run test:financial-operations:db
+npm run test:financial-operations
+```
+
+Database tests require `DATABASE_URL` to target `kb_erp_qa` and `ENABLE_DB_VERIFICATION=true`. Authenticated tests use `ERP_ACCOUNTING_EMAIL` / `ERP_ACCOUNTING_PASSWORD` or the existing admin credentials.
+
