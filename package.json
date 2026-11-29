@@ -18,7 +18,9 @@
     "test:auth": "playwright test tests/erp/auth",
     "test:security": "playwright test tests/erp/security",
     "test:categories": "playwright test tests/erp/master-data/categories/category-functional.spec.js",
-    "test:categories:headed": "playwright test tests/erp/master-data/categories/category-functional.spec.js --headed"
+    "test:categories:headed": "playwright test tests/erp/master-data/categories/category-functional.spec.js --headed",
+    "test:procurement": "playwright test tests/erp/procurement/purchase-to-receipt-e2e.spec.js",
+    "test:procurement:headed": "playwright test tests/erp/procurement/purchase-to-receipt-e2e.spec.js --headed"
   },
   "devDependencies": {
     "@playwright/test": "^1.58.2",
