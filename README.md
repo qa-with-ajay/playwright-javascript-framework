@@ -123,7 +123,7 @@ Added `tests/erp/sales/sale-001-gst-cash-e2e.spec.js`. This scenario:
 
 Configure a user with both `billing.read` and `billing.manage` permissions. You can set `ERP_SALES_EMAIL`, `ERP_SALES_PASSWORD` and `ERP_SALES_ROLE_CODE`; otherwise the test falls back to the Group Admin credentials. The scenario chooses a walk-in customer and pays the invoice in full.
 
-Before running database-backed tests, create and seed a dedicated test database with an open accounting period, required system accounts and payment account mapping. Do not use a development or production database. In the private `.env.local`, set `DATABASE_URL` to a database whose name contains `test`, and set `ENABLE_DB_VERIFICATION=true`.
+Before running database-backed tests, create and seed the dedicated `kb_erp_qa` database with an open accounting period, required system accounts and payment account mapping. Do not use a development or production database. In the private `config/env/.env.qa`, set `DATABASE_URL` to the `kb_erp_qa` database and set `ENABLE_DB_VERIFICATION=true`. The read-only database fixture rejects every database except the exact name `kb_erp_qa`.
 
 Run the scenario:
 
@@ -132,3 +132,47 @@ npx playwright test tests/erp/sales/sale-001-gst-cash-e2e.spec.js
 ```
 
 The test is data-driven: it discovers its location and eligible product at runtime and skips with a clear reason if the required fixture data is not present. It does not seed or mutate test data directly; the only business mutation is the sale created through the ERP UI.
+
+
+## Procurement regression suite
+
+The procurement module is covered by three Playwright specs:
+
+- `purchase-to-receipt-e2e.spec.js` — PRC-E2E-001, the UI-driven GST purchase order and full goods receipt baseline.
+- `procurement-business-e2e.spec.js` — PRC-E2E-002 through PRC-E2E-018, including multiple products, GST/NON_GST, variants, unit conversion, partial and multiple receipts, over-receipt/closed-order protection, inventory valuation, stock ledger, accounting and idempotency.
+- `procurement-validation.spec.js` — PRC-VAL-001 through PRC-VAL-015, including request-schema validation, supplier/product/variant/unit/location availability, duplicate lines, invalid references and monetary limits.
+
+The business and validation specs sign in through the ERP UI, then submit authenticated requests to the same purchase APIs used by the screen. They use SELECT-only assertions against `kb_erp_qa` for persisted stock, receipt and accounting effects. PRC-E2E-001 additionally drives the purchase workflow through the UI.
+
+### Run procurement tests
+
+PowerShell:
+
+```powershell
+$env:ENV = "qa"
+npm run test:procurement
+```
+
+Run individual suites:
+
+```powershell
+npm run test:procurement:business
+npm run test:procurement:validation
+npm run test:procurement:headed
+```
+
+Required QA settings in `config/env/.env.qa`:
+
+- `BASE_URL` / `API_URL` — running QA ERP application.
+- `ERP_ADMIN_EMAIL`, `ERP_ADMIN_PASSWORD`, and `ERP_ADMIN_ROLE_CODE` — account with `purchases.manage` access.
+- `DATABASE_URL` — dedicated `kb_erp_qa` database.
+- `ENABLE_DB_VERIFICATION=true` — explicitly enables read-only database checks.
+
+Optional IDs for the negative data-availability cases:
+
+- `ERP_INACTIVE_SUPPLIER_ID`
+- `ERP_CROSS_UNIT_SUPPLIER_ID`
+- `ERP_UNAVAILABLE_PRODUCT_ID` (or existing `ERP_CROSS_UNIT_PRODUCT_ID`)
+- `ERP_UNAVAILABLE_LOCATION_ID`
+
+Those specific data-dependent cases are skipped with a reason when their optional fixture IDs are not configured. Other validation cases use generated invalid IDs or deliberately invalid request payloads. Tests create their own uniquely keyed purchase orders and receipts; they do not seed, update or delete records directly in PostgreSQL. Run only against the isolated QA database.
