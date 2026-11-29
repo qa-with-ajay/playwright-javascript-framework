@@ -41,7 +41,7 @@ test.describe("Procurement request validation and isolation", () => {
     expect(r.response.status()).toBe(400); await expectNoOrderSideEffect(db,before);
   });
 
-  test("PRC-VAL-003 · inactive or foreign-BU product is rejected",async({page,erpBaseURL,db})=>{
+  test("PRC-VAL-003 · inactive product is rejected",async({page,erpBaseURL,db})=>{
     const id=await createInactiveProduct(page,erpBaseURL);
     const before=await orderCount(db);
     const r=await createOrder(page,erpBaseURL,orderPayload(supplier(),[{product:{id,baseUnit:"PCS",purchasePrice:1,gstPercentage:0}}]));
@@ -130,13 +130,28 @@ test.describe("Procurement request validation and isolation", () => {
     expect(after.rows[0].n).toBe(before.rows[0].n);
   });
 
-  test("PRC-VAL-011 · inactive or foreign-BU location is rejected",async({page,erpBaseURL,db})=>{
+  test("PRC-VAL-011 · inactive location is rejected",async({page,erpBaseURL,db})=>{
     expect(supplier()).toBeTruthy();
     const p=product(); expect(p, "Procurement fixture must include a base-unit product").toBeTruthy();
     const created=await createOrder(page,erpBaseURL,orderPayload(supplier(),[{product:p,quantity:"2"}],"NON_GST"));
     expect(created.response.status()).toBe(201);
     const lines=await db.query('SELECT "id" FROM "PurchaseOrderLine" WHERE "purchaseOrderId"=$1',[created.body.purchaseOrderId]);
     const id=await createInactiveLocation(page,erpBaseURL);
+    const r=await createReceipt(page,erpBaseURL,receiptPayload({id:created.body.purchaseOrderId},{id},null,[{lineId:lines.rows[0].id,quantity:"1"}]));
+    expect(r.response.status()).toBe(400);
+    const count=await db.query('SELECT COUNT(*)::int AS n FROM "PurchaseReceipt" WHERE "purchaseOrderId"=$1',[created.body.purchaseOrderId]);
+    expect(count.rows[0].n).toBe(0);
+  });
+
+  test("PRC-VAL-011b · location from another business unit is rejected",async({page,erpBaseURL,db})=>{
+    const current = await db.query('SELECT "businessUnitId" FROM "StockLocation" WHERE "id"=$1',[location().id]);
+    const other = await db.query('SELECT "id" FROM "StockLocation" WHERE "businessUnitId"<>$1 AND "isActive"=true LIMIT 1',[current.rows[0].businessUnitId]);
+    const id = other.rows[0]?.id;
+    test.skip(!id,"The QA database needs an active stock location in a second business unit for this isolation test.");
+    const p=product();
+    const created=await createOrder(page,erpBaseURL,orderPayload(supplier(),[{product:p,quantity:"2"}],"NON_GST"));
+    expect(created.response.status()).toBe(201);
+    const lines=await db.query('SELECT "id" FROM "PurchaseOrderLine" WHERE "purchaseOrderId"=$1',[created.body.purchaseOrderId]);
     const r=await createReceipt(page,erpBaseURL,receiptPayload({id:created.body.purchaseOrderId},{id},null,[{lineId:lines.rows[0].id,quantity:"1"}]));
     expect(r.response.status()).toBe(400);
     const count=await db.query('SELECT COUNT(*)::int AS n FROM "PurchaseReceipt" WHERE "purchaseOrderId"=$1',[created.body.purchaseOrderId]);
