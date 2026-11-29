@@ -329,3 +329,38 @@ npm run test:financial-operations
 
 Database tests require `DATABASE_URL` to target `kb_erp_qa` and `ENABLE_DB_VERIFICATION=true`. Authenticated tests use `ERP_ACCOUNTING_EMAIL` / `ERP_ACCOUNTING_PASSWORD` or the existing admin credentials.
 
+
+
+## Stage 3 — Cross-module ERP integration journeys
+
+The integration suite is in `tests/erp/integration/erp-integration-journeys.spec.js`. It complements the module suites by following a business transaction across module boundaries and validating the persisted operational and accounting records.
+
+Implemented journeys:
+
+- **INT-PRC-001 — Purchase → Receipt → Inventory → Accounting:** covered by the existing UI-driven `tests/erp/procurement/purchase-to-receipt-e2e.spec.js`. It creates a GST purchase order in the Purchases UI, receives the goods, and verifies receipt/order state, stock balance and average cost, stock ledger movement, and the posted balanced purchase-receipt journal.
+- **INT-SAL-001 — Sales → Payment → Inventory → Accounting:** creates a product and stock through ERP APIs, creates a sale through the Sales API, records a full customer payment through the invoice payment endpoint, then checks stock deduction, payment status/balance, the PAYMENT journal, and its linked cash/bank receipt.
+- **INT-EXP-001 — Expense → Cash/Bank → Accounting:** creates a bank payment account and expense category, records an expense through the Expenses API, and verifies the expense, PAYMENT cash/bank transaction, posted journal, expense and bank General Ledger lines, and Trial Balance.
+- **INT-REC-001 — Reconciliation → Financial reports:** posts a bank receipt, creates and completes a zero-difference reconciliation, then verifies the persisted matched transaction and reconciled status alongside Trial Balance and bank General Ledger results.
+- **Journal reversal → Trial Balance → General Ledger:** already covered by the authenticated Accounting API workflow in `tests/erp/accounting/accounting-api.spec.js`. It posts a balanced journal, verifies the original in Trial Balance and General Ledger, reverses it, rejects a second reversal, and verifies the net-zero Trial Balance balances and the two General Ledger entries net to zero.
+
+Run the Stage 3 integration specs:
+
+```powershell
+$env:ENV = "qa"
+npm run test:integration
+```
+
+Run the broader cross-module Stage 3 pack (integration journeys, procurement UI purchase-to-receipt, and accounting reversal/report workflow):
+
+```powershell
+npm run test:phase3
+```
+
+Prerequisites:
+
+- Use only the isolated QA ERP environment and the dedicated `kb_erp_qa` database.
+- Configure the Sales and Accounting/admin credentials and role codes documented above. The Sales user needs `billing.read`, `billing.manage`, and `inventory.manage`; the Accounting user needs the relevant financial, cash/bank, expense and reconciliation permissions.
+- Keep `ENABLE_DB_VERIFICATION=true` and `DATABASE_URL` pointed at `kb_erp_qa`. All database assertions are SELECT-only.
+- Seed an OPEN accounting period and required system accounting mappings. Integration-created products, stock, accounts, transactions, expenses and reconciliations are retained in the isolated QA database and use unique identifiers.
+
+**Execution status:** these tests have been added to the automation branch but have not been executed against the user's local ERP instance in this session. Do not treat them as passing until the local Playwright run completes. Resolve any failures and data-dependent skips, and inspect the HTML report and traces before marking Stage 3 complete.
