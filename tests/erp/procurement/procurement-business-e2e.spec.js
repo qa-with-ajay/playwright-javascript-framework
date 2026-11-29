@@ -25,7 +25,7 @@ test.describe("Procurement business E2E regression", () => {
   }
   function supplier() { return fixtures.suppliers[0]; }
   function location() { return fixtures.locations[0]; }
-  async function need(value, message) { test.skip(!value, message); return value; }
+  async function need(value, message) { expect(value, message).toBeTruthy(); return value; }
 
   test("PRC-E2E-002 · creates a purchase order with multiple products", async ({ page, erpBaseURL, db }) => {
     await need(supplier() && location(), "Active supplier and location are required.");
