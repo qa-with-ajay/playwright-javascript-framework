@@ -80,4 +80,69 @@ test.describe("Financial Operations UI E2E · Cash & Bank and Expenses", () => {
     await expect(page.getByText(description)).toBeVisible();
     await expect(page.getByText("UI-PW-EXPENSE")).toBeVisible();
   });
+
+  test("creates and completes a balanced bank reconciliation through the UI", async ({ page, erpBaseURL }) => {
+    const date = businessDateString();
+    await getOpenAccountingPeriod(page, erpBaseURL, date);
+    const bankLedger = await createAccountingAccount(page, erpBaseURL, { type: "ASSET", name: accountingToken("UI reconciliation bank ledger") });
+    const incomeLedger = await createAccountingAccount(page, erpBaseURL, { type: "INCOME", name: accountingToken("UI reconciliation income") });
+    const bank = await createPaymentAccount(page, erpBaseURL, { type: "BANK", ledgerAccountId: bankLedger.id });
+    const narration = accountingToken("UI reconciliation receipt");
+
+    const transactionResponse = await page.request.post(new URL("/api/financial/cash-bank", erpBaseURL).toString(), {
+      data: { type: "RECEIPT", paymentAccountId: bank.id, offsetAccountId: incomeLedger.id, amount: "300.00", transactionDate: date, narration },
+    });
+    const transactionRaw = await transactionResponse.text();
+    expect(transactionResponse.status(), transactionRaw).toBe(201);
+
+    await page.goto(new URL("/financial/cash-bank", erpBaseURL).toString());
+    await expect(page.getByRole("heading", { name: "Cash & Bank" })).toBeVisible();
+    await page.getByLabel("Bank / UPI account").selectOption(bank.id);
+    await page.getByLabel("Statement date").fill(date);
+    await page.getByLabel("Statement opening balance").fill("1000.00");
+    await page.getByLabel("Statement closing balance").fill("1300.00");
+    await page.getByLabel("Notes (optional)").fill(accountingToken("Balanced UI reconciliation"));
+    await page.getByLabel(new RegExp(narration)).check();
+    await page.getByRole("button", { name: "Create reconciliation" }).click();
+
+    await expect(page.getByRole("status")).toContainText("Reconciliation draft created.");
+    const history = page.getByRole("heading", { name: "Reconciliation history" }).locator("..");
+    const reconciliation = history.locator("article").filter({ hasText: bank.name });
+    await expect(reconciliation).toContainText("DRAFT");
+    await expect(reconciliation).toContainText("₹0.00");
+    await expect(reconciliation).toContainText("1 matched transactions");
+
+    await reconciliation.getByRole("button", { name: "Complete if balanced" }).click();
+    await expect(page.getByRole("status")).toContainText("Bank reconciliation completed.");
+    await expect(reconciliation).toContainText("RECONCILED");
+    await expect(reconciliation).not.toContainText("Complete if balanced");
+  });
+
+  test("prevents completing a reconciliation with a non-zero difference through the UI", async ({ page, erpBaseURL }) => {
+    const date = businessDateString();
+    await getOpenAccountingPeriod(page, erpBaseURL, date);
+    const bankLedger = await createAccountingAccount(page, erpBaseURL, { type: "ASSET", name: accountingToken("UI mismatch bank ledger") });
+    const bank = await createPaymentAccount(page, erpBaseURL, { type: "BANK", ledgerAccountId: bankLedger.id });
+
+    await page.goto(new URL("/financial/cash-bank", erpBaseURL).toString());
+    await expect(page.getByRole("heading", { name: "Cash & Bank" })).toBeVisible();
+    await page.getByLabel("Bank / UPI account").selectOption(bank.id);
+    await page.getByLabel("Statement date").fill(date);
+    await page.getByLabel("Statement opening balance").fill("1000.00");
+    await page.getByLabel("Statement closing balance").fill("1100.00");
+    await page.getByLabel("Notes (optional)").fill(accountingToken("Mismatched UI reconciliation"));
+    await page.getByRole("button", { name: "Create reconciliation" }).click();
+
+    await expect(page.getByRole("status")).toContainText("Reconciliation draft created.");
+    const history = page.getByRole("heading", { name: "Reconciliation history" }).locator("..");
+    const reconciliation = history.locator("article").filter({ hasText: bank.name });
+    await expect(reconciliation).toContainText("DRAFT");
+    await expect(reconciliation).toContainText("₹100.00");
+
+    await reconciliation.getByRole("button", { name: "Complete if balanced" }).click();
+    await expect(page.getByRole("alert")).toContainText("Resolve the difference before completing reconciliation.");
+    await expect(reconciliation).toContainText("DRAFT");
+    await expect(reconciliation).not.toContainText("RECONCILED");
+  });
+
 });

@@ -15,8 +15,8 @@ test.describe("Financial Operations database integrity · read-only QA verificat
           AND jl."journalEntryId" = je."id"
       ) totals ON true
       WHERE je."id" IS NULL OR je."status" <> 'POSTED'
-         OR totals.debit_total <> cb."amount"
-         OR totals.credit_total <> cb."amount"
+         OR COALESCE(totals.debit_total, 0) <> cb."amount"
+         OR COALESCE(totals.credit_total, 0) <> cb."amount"
       LIMIT 50
     `);
     expect(result.rows, "Cash/bank transactions must have posted balanced journals for the transaction amount").toEqual([]);

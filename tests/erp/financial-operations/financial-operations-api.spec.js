@@ -145,7 +145,7 @@ test.describe("Financial Operations API · Cash & Bank, Expenses, Reconciliation
       expect(draft.difference).toBe("0");
       expect(draft.status).toBe("DRAFT");
 
-      const completeResponse = await page.request.post(new URL(`/api/financial/reconciliations/\${draft.id}/complete`, erpBaseURL).toString(), { data: {} });
+      const completeResponse = await page.request.post(new URL(`/api/financial/reconciliations/${draft.id}/complete`, erpBaseURL).toString(), { data: {} });
       const completeRaw = await completeResponse.text();
       expect(completeResponse.status(), completeRaw).toBe(200);
       expect(JSON.parse(completeRaw).reconciliation.status).toBe("RECONCILED");
@@ -161,7 +161,7 @@ test.describe("Financial Operations API · Cash & Bank, Expenses, Reconciliation
       const mismatchRaw = await mismatchDraft.text();
       expect(mismatchDraft.status(), mismatchRaw).toBe(201);
       const mismatch = JSON.parse(mismatchRaw).reconciliation;
-      const rejectedCompletion = await page.request.post(new URL(`/api/financial/reconciliations/\${mismatch.id}/complete`, erpBaseURL).toString(), { data: {} });
+      const rejectedCompletion = await page.request.post(new URL(`/api/financial/reconciliations/${mismatch.id}/complete`, erpBaseURL).toString(), { data: {} });
       expect(rejectedCompletion.status()).toBe(409);
     });
   });
