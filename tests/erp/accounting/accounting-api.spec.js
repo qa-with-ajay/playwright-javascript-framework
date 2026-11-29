@@ -123,6 +123,21 @@ test.describe("Accounting API · chart of accounts, journals and reports", () =>
       const reversedEntry = (await finalList.json()).entries.find((item) => item.id === journalId);
       expect(reversedEntry).toBeTruthy();
       expect(reversedEntry.reversedByEntryId).toBe(reversalBody.reversal.id);
+
+      // A reversal must offset the original posted voucher in both financial reports.
+      const reversedTrialBalanceResponse = await page.request.get(new URL(`/api/financial/reports/trial-balance?asOf=${date}`, erpBaseURL).toString());
+      expect(reversedTrialBalanceResponse.status()).toBe(200);
+      const reversedTrialBalance = await reversedTrialBalanceResponse.json();
+      expect(reversedTrialBalance.rows.find((row) => row.id === debitAccount.id).debitBalance).toBe("0.00");
+      expect(reversedTrialBalance.rows.find((row) => row.id === debitAccount.id).creditBalance).toBe("0.00");
+      expect(reversedTrialBalance.rows.find((row) => row.id === creditAccount.id).debitBalance).toBe("0.00");
+      expect(reversedTrialBalance.rows.find((row) => row.id === creditAccount.id).creditBalance).toBe("0.00");
+
+      const reversedLedgerResponse = await page.request.get(new URL(`/api/financial/reports/general-ledger?accountId=${debitAccount.id}&from=${date}&to=${date}`, erpBaseURL).toString());
+      expect(reversedLedgerResponse.status()).toBe(200);
+      const reversedLedger = await reversedLedgerResponse.json();
+      expect(reversedLedger.rows).toHaveLength(2);
+      expect(reversedLedger.closingBalance).toBe("0.00");
     });
 
     test("rejects overlapping accounting periods and invalid journal period dates", async ({ page, erpBaseURL }) => {
