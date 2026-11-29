@@ -38,7 +38,7 @@ export async function procurementFixtures(page, erpBaseURL) {
   // This avoids relying on manually curated QA master data and never writes to the DB directly.
   if (!suppliers.length) {
     const response = await page.request.post(new URL("/api/suppliers", erpBaseURL).toString(), {
-      data: { name: `PW Procurement Supplier ${randomUUID()}` },
+      data: { name: `AAA PW Procurement Supplier ${randomUUID()}` },
     });
     const raw = await response.text();
     expect(response.status(), `Supplier fixture creation failed: ${raw}`).toBe(201);
@@ -59,7 +59,7 @@ export async function procurementFixtures(page, erpBaseURL) {
     const token = randomUUID();
     const response = await page.request.post(new URL("/api/inventory/products", erpBaseURL).toString(), {
       data: {
-        name: `PW Procurement ${label} ${token.slice(0, 8)}`,
+        name: `AAA PW Procurement ${label} ${token.slice(0, 8)}`,
         sku: `PW-PRC-${label}-${token.replace(/-/g, "").slice(0, 12)}`,
         productType: "STANDARD",
         baseUnit: "PCS",
