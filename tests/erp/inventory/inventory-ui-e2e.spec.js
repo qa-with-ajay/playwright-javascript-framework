@@ -205,4 +205,50 @@ test.describe("INV-UI · Inventory browser end-to-end", () => {
     await expect(page.getByRole("alert").filter({ hasText: "Insufficient stock at the selected source" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Record movement" })).toBeDisabled();
   });
+
+  test("INV-UI-007 · Transfer stock between locations through the browser", async ({ page, erpBaseURL, db }) => {
+    await openStock(page, erpBaseURL);
+    const fixtures = await inventoryFixtures(page, erpBaseURL);
+    const existingBalances = await stock(page, erpBaseURL);
+    const sourceBalance = existingBalances.find((item) =>
+      item.variant == null &&
+      Number(item.quantity) >= 1 &&
+      fixtures.locations.some((location) => location.id === item.location.id) &&
+      fixtures.locations.some((location) => location.id !== item.location.id)
+    );
+    test.skip(!sourceBalance, "No non-variant stock balance and second location are available for transfer.");
+    const product = fixtures.products.find((item) => item.id === sourceBalance.product.id);
+    test.skip(!product, "The selected source stock product is not available in the active product list.");
+    const source = fixtures.locations.find((item) => item.id === sourceBalance.location.id);
+    const destination = fixtures.locations.find((item) => item.id !== source.id);
+    const sourceBefore = Number((await readBalance(db, product.id, source.id))?.quantity ?? 0);
+    const destinationBefore = Number((await readBalance(db, product.id, destination.id))?.quantity ?? 0);
+    test.skip(sourceBefore < 1, "The selected source location has insufficient persisted stock.");
+    const reference = `PW-INV-UI-TRANSFER-${randomUUID()}`;
+
+    await page.getByLabel("Movement type").selectOption("TRANSFER");
+    await page.getByLabel("From location").selectOption(source.id);
+    await page.getByLabel("To location").selectOption(destination.id);
+    await chooseProduct(page, product);
+    await page.getByLabel("Quantity").fill("1");
+    await page.getByLabel("Reference").fill(reference);
+    await page.getByLabel("Transfer reason").selectOption("Inter-location relocation");
+    await expect(page.getByText("Transfer stock availability")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Record movement" })).toBeEnabled();
+    await confirmMovement(page, "Stock transferred successfully");
+
+    await expect.poll(async () => Number((await readBalance(db, product.id, source.id))?.quantity ?? 0), { timeout: 15_000 }).toBeCloseTo(sourceBefore - 1, 5);
+    await expect.poll(async () => Number((await readBalance(db, product.id, destination.id))?.quantity ?? 0), { timeout: 15_000 }).toBeCloseTo(destinationBefore + 1, 5);
+
+    const ledger = await db.query(
+      'SELECT sm."type", sle."locationId", sle."quantityDelta" FROM "StockMovement" sm JOIN "StockLedgerEntry" sle ON sle."movementId" = sm."id" WHERE sm."reference" = $1 AND sle."productId" = $2 ORDER BY sle."locationId"',
+      [reference, product.id]
+    );
+    expect(ledger.rows).toHaveLength(2);
+    expect(ledger.rows.every((row) => row.type === "TRANSFER")).toBeTruthy();
+    expect(ledger.rows.reduce((sum, row) => sum + Number(row.quantityDelta), 0)).toBeCloseTo(0, 6);
+    expect(ledger.rows.find((row) => row.locationId === source.id)).toBeTruthy();
+    expect(ledger.rows.find((row) => row.locationId === destination.id)).toBeTruthy();
+  });
+
 });
