@@ -65,7 +65,7 @@ test.describe("PRC-E2E-001 · Purchase order to goods receipt", () => {
     const gstPercentage = Number(product.gstPercentage).toFixed(2);
     const expectedSubtotal = roundMoney(Number(ORDER_QUANTITY) * Number(purchaseUnitCost));
     const expectedTax = roundMoney(expectedSubtotal * Number(gstPercentage) / 100);
-    test.skip(expectedTax <= 0, "Selected purchase cost and GST rate produce no rounded tax amount.");
+    expect(expectedTax).toBeGreaterThan(0);
     const expectedTotal = roundMoney(expectedSubtotal + expectedTax);
     const supplierInvoiceNumber = `PW-PRC-${randomUUID()}`;
 
