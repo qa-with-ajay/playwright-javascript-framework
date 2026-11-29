@@ -37,7 +37,12 @@
     "test:accounting:ui": "playwright test tests/erp/accounting/accounting-ui-e2e.spec.js",
     "test:accounting:api": "playwright test tests/erp/accounting/accounting-api.spec.js",
     "test:accounting:db": "playwright test tests/erp/accounting/accounting-database.spec.js",
-    "test:accounting:headed": "playwright test tests/erp/accounting --headed"
+    "test:accounting:headed": "playwright test tests/erp/accounting --headed",
+    "test:financial-operations": "playwright test tests/erp/financial-operations",
+    "test:financial-operations:ui": "playwright test tests/erp/financial-operations/financial-operations-ui-e2e.spec.js",
+    "test:financial-operations:api": "playwright test tests/erp/financial-operations/financial-operations-api.spec.js",
+    "test:financial-operations:db": "playwright test tests/erp/financial-operations/financial-operations-database.spec.js",
+    "test:financial-operations:headed": "playwright test tests/erp/financial-operations --headed"
   },
   "devDependencies": {
     "@faker-js/faker": "^10.6.0",
