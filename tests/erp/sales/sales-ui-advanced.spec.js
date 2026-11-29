@@ -5,7 +5,6 @@ import {
 } from "./sales-test-support.js";
 
 async function openSales(page, erpBaseURL, location) {
-  await signInForSales(page, erpBaseURL);
   await page.goto(new URL("/sales", erpBaseURL).toString());
   await expect(page.getByRole("heading", { name: "Sales & billing" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Create invoice" })).toBeVisible();
