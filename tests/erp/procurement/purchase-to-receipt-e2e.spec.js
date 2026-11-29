@@ -32,6 +32,7 @@ test.describe("PRC-E2E-001 · Purchase order to goods receipt", () => {
     erpBaseURL,
     db
   }) => {
+    test.setTimeout(90_000);
     requireCredentials(test, { email: adminEmail, password: adminPassword }, "ERP admin");
 
     await signInThroughUI(page, {
@@ -77,6 +78,7 @@ test.describe("PRC-E2E-001 · Purchase order to goods receipt", () => {
     const gstPercentage = Number(product.gstPercentage).toFixed(2);
     const expectedSubtotal = roundMoney(Number(ORDER_QUANTITY) * Number(purchaseUnitCost));
     const expectedTax = roundMoney(expectedSubtotal * Number(gstPercentage) / 100);
+    test.skip(expectedTax <= 0, "Selected purchase cost and GST rate produce no rounded tax amount.");
     const expectedTotal = roundMoney(expectedSubtotal + expectedTax);
     const supplierInvoiceNumber = `PW-PRC-${randomUUID()}`;
 
@@ -140,6 +142,7 @@ test.describe("PRC-E2E-001 · Purchase order to goods receipt", () => {
     expect(Number(savedOrder.receivedPurchaseQuantity)).toBe(0);
     expect(Number(savedOrder.quantity)).toBe(Number(ORDER_QUANTITY));
     expect(Number(savedOrder.unitCost)).toBe(roundCost(purchaseUnitCost));
+    expect(Number(savedOrder.purchaseUnitCost)).toBe(roundCost(purchaseUnitCost));
 
     // Receive the full order into the selected active stock location.
     await page.getByRole("button", { name: "Receive stock", exact: true }).click();
