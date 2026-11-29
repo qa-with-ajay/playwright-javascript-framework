@@ -26,6 +26,7 @@
     "test:inventory": "playwright test tests/erp/inventory",
     "test:inventory:business": "playwright test tests/erp/inventory/inventory-business-e2e.spec.js",
     "test:inventory:validation": "playwright test tests/erp/inventory/inventory-validation.spec.js",
+    "test:inventory:ui": "playwright test tests/erp/inventory/inventory-ui-e2e.spec.js",
     "test:inventory:headed": "playwright test tests/erp/inventory --headed"
   },
   "devDependencies": {
