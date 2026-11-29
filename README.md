@@ -230,3 +230,35 @@ npm run test:inventory
 ```
 
 The UI test suite has been added to the repository but has not been executed against the user's local ERP instance in this environment. Run it locally and review any data-dependent skips or application-specific failures before treating the scenarios as passing.
+
+
+## Sales regression suite
+
+The Sales module suite is under `tests/erp/sales/` and retains the existing browser-driven GST cash and partial-payment workflows while adding advanced inventory allocation coverage.
+
+- `sale-001-gst-cash-e2e.spec.js` — SALE-001: browser login and GST cash invoice workflow, followed by read-only verification of the sale, payment, stock movement/ledger and posted accounting journals.
+- `sale-002-gst-partial-payment.spec.js` — SALE-002: browser-driven identified-customer GST invoice with a partial cash payment and balance/status checks.
+- `sales-advanced-business-e2e.spec.js` — SALE-ADV-001 to SALE-ADV-003: creates test products, variants, unit conversions and stock through the authenticated ERP APIs; then creates sales through the Sales API and reconciles persisted variant stock, converted base quantities, and material-remnant quantities in PostgreSQL.
+- `sales-api-validation.spec.js` and `sales-api.spec.js` — unauthenticated access, malformed sale payload, invalid pagination and invalid invoice identifier checks.
+- `sales-test-support.js` — reusable sign-in, product/variant/unit setup, stock receipt and sale helpers. All fixture mutations go through supported ERP endpoints; no SQL writes are used.
+
+### Advanced Sales scenarios
+
+1. **Variant inventory:** create a product and a variant, receive stock specifically for that variant, confirm the API rejects a sale without the required variant, sell one unit of the selected variant, and verify only that variant's stock balance decreases.
+2. **Unit conversion:** create a product with a sales conversion (1 BOX = 6 PCS), receive 12 PCS, sell 1 BOX with a 6-PCS source allocation, and verify the saved allocation and remaining 6 PCS.
+3. **Material remnants:** create a processing-enabled MATERIAL product (1 BOX = 100 SQFT), receive one box, sell 40 SQFT while opening the remaining material as a remnant, then sell 10 SQFT from that remnant and verify that 50 SQFT remains.
+
+These scenarios deliberately create their own unique test data through the Inventory and Sales APIs. Run only against an isolated QA environment with an open accounting period and the required chart-of-accounts setup. The Sales test account must have `billing.read`, `billing.manage`, and `inventory.manage` permissions. Configure `ERP_SALES_EMAIL`, `ERP_SALES_PASSWORD`, and optionally `ERP_SALES_ROLE_CODE`; otherwise the existing `ERP_ADMIN_*` credentials are used. Database verification requires `DATABASE_URL` to point to exactly `kb_erp_qa` and `ENABLE_DB_VERIFICATION=true`. The database helper permits SELECT-only queries in read-only transactions.
+
+PowerShell:
+
+```powershell
+$env:ENV = "qa"
+npm run test:sales:ui
+npm run test:sales:business
+npm run test:sales:validation
+# All active Sales specs:
+npm run test:sales
+```
+
+The advanced scenarios are implemented but have not been executed against the local ERP environment from this GitHub session. Treat them as ready for local execution, not as passing, until the test run completes. The existing SALE-001/002 UI scenarios remain the dedicated browser layer; the advanced variant, unit-conversion and remnant scenarios currently exercise the supported ERP APIs and validate their persisted effects in the database.
