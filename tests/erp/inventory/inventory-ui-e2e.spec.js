@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { test, expect } from "../../../fixtures/db-fixtures.js";
 import {
   inventorySession,
@@ -6,7 +7,7 @@ import {
   nonVariantProduct,
   requireInventoryCredentials,
   balance,
-  stock
+  stock, post, inward
 } from "./inventory-test-support.js";
 
 const UI_COST = "17.2500";
@@ -45,7 +46,7 @@ async function setCommonMovementFields(page, product, location, reference, quant
 }
 
 async function ensureUiFixtures(page, erpBaseURL) {
-  let fixtures = await ensureUiFixtures(page, erpBaseURL);
+  let fixtures = await inventoryFixtures(page, erpBaseURL);
   if (!fixtures.locations.length) {
     const token = randomUUID();
     const response = await page.request.post(new URL("/api/inventory/locations", erpBaseURL).toString(), {
