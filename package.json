@@ -42,7 +42,8 @@
     "test:financial-operations:ui": "playwright test tests/erp/financial-operations/financial-operations-ui-e2e.spec.js",
     "test:financial-operations:api": "playwright test tests/erp/financial-operations/financial-operations-api.spec.js",
     "test:financial-operations:db": "playwright test tests/erp/financial-operations/financial-operations-database.spec.js",
-    "test:financial-operations:headed": "playwright test tests/erp/financial-operations --headed"
+    "test:financial-operations:headed": "playwright test tests/erp/financial-operations --headed",
+    "test:phase1": "playwright test tests/erp/procurement tests/erp/inventory tests/erp/sales tests/erp/accounting tests/erp/financial-operations --workers=1"
   },
   "devDependencies": {
     "@faker-js/faker": "^10.6.0",
