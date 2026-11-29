@@ -10,7 +10,8 @@ test.describe("Procurement request validation and isolation", () => {
   test.beforeEach(async ({page,erpBaseURL}) => {
     requireProcurementCredentials(test);
     await procurementSession(page,erpBaseURL);
-    fixtures=await procurementFixtures(page,erpBaseURL);\n    test.skip(!fixtures.suppliers[0], "An active supplier is required for procurement validation setup.");
+    fixtures=await procurementFixtures(page,erpBaseURL);
+    test.skip(!fixtures.suppliers[0], "An active supplier is required for procurement validation setup.");
   });
   const supplier=()=>fixtures.suppliers[0];
   const product=()=>fixtures.products.find(p=>!p.variants?.length);
