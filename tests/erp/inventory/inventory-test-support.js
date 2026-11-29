@@ -34,7 +34,14 @@ export async function inventoryFixtures(page,base){
   expect(response.status(),raw).toBe(201);
   f=await read();
  }
- if(!f.products.some(x=>x.isActive&&Number(x._count?.variants||0)>0)){
+ let hasActiveVariant=false;
+ for(const candidate of f.products.filter(x=>x.isActive&&Number(x._count?.variants||0)>0)){
+  const response=await page.request.get(new URL(`/api/inventory/products/${candidate.id}/variants`,base).toString());
+  expect(response.status(),"Variant fixture discovery must succeed").toBe(200);
+  const body=await response.json();
+  if((body.items||body.variants||[]).some(v=>v.isActive)){hasActiveVariant=true;break;}
+ }
+ if(!hasActiveVariant){
   const token=randomUUID();
   const response=await page.request.post(new URL("/api/inventory/products",base).toString(),{
    data:{name:`AAA PW Inventory Variant Product ${token.slice(0,8)}`,sku:`PW-INV-VAR-${token.replace(/-/g,"").slice(0,10)}`,productType:"STANDARD",baseUnit:"PCS",sellingPrice:"100.00",gstPercentage:"0",minimumStock:"0"},
@@ -49,10 +56,17 @@ export async function inventoryFixtures(page,base){
   expect(variantResponse.status(),variantRaw).toBe(201);
   f=await read();
  }
- return f;
+ const products=await Promise.all(f.products.map(async product=>{
+  if(!Number(product._count?.variants||0)) return {...product,activeVariants:[]};
+  const response=await page.request.get(new URL(`/api/inventory/products/${product.id}/variants`,base).toString());
+  expect(response.status(),"Variant fixture discovery must succeed").toBe(200);
+  const body=await response.json();
+  return {...product,activeVariants:(body.items||body.variants||[]).filter(v=>v.isActive)};
+ }));
+ return {...f,products};
 }
 export const nonVariantProduct=f=>f.products.find(p=>p.isActive&&Number(p._count?.variants||0)===0);
-export const variantProduct=f=>f.products.find(p=>p.isActive&&Number(p._count?.variants||0)>0);
+export const variantProduct=f=>f.products.find(p=>p.isActive&&(p.activeVariants?.length||0)>0);
 export const key=()=>randomUUID();
 export function payload(product,location,type,quantity,extra={}){return {type,productId:product.id,locationId:location.id,quantity:String(quantity),idempotencyKey:key(),...extra};}
 export const inward=(p,l,q,c="10.0000",extra={})=>payload(p,l,"INWARD",q,{unitCost:c,...extra});
