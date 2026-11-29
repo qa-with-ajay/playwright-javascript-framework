@@ -77,7 +77,7 @@ export async function procurementFixtures(page, erpBaseURL) {
   };
 
   const ensureProductCount = async (count) => {
-    const eligible = products.filter((item) => !item.variants?.length && Number(item.purchasePrice) > 0);
+    const eligible = products.filter((item) => !item.variants?.length && !(item.unitConversions || []).length && Number(item.purchasePrice) > 0);
     const created = [];
     while (eligible.length + created.length < count) created.push(await createProduct(`BASE-${created.length + 1}`));
     return [...eligible, ...created];
