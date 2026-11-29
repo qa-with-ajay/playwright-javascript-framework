@@ -28,7 +28,7 @@ async function completeCashSale(page, amount) {
   await page.getByRole("button", { name: "Complete sale" }).click();
   await expect(page.getByRole("heading", { name: "Complete this sale?" })).toBeVisible();
   await page.getByRole("button", { name: "Complete", exact: true }).click();
-  await expect(page).toHaveURL(/\\/sales\\/[0-9a-f-]{36}$/i, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/sales\/[0-9a-f-]{36}$/i, { timeout: 20_000 });
   return new URL(page.url()).pathname.split("/").pop();
 }
 
@@ -108,7 +108,7 @@ test.describe("Sales advanced browser E2E · variants and alternate units", () =
     await page.getByRole("button", { name: "Complete sale" }).click();
     await expect(page.getByRole("heading", { name: "Complete this sale?" })).toBeVisible();
     await page.getByRole("button", { name: "Complete", exact: true }).click();
-    await expect(page).toHaveURL(/\\/sales\\/[0-9a-f-]{36}$/i, { timeout: 20_000 });
+    await expect(page).toHaveURL(/\/sales\/[0-9a-f-]{36}$/i, { timeout: 20_000 });
     const saleId = new URL(page.url()).pathname.split("/").pop();
 
     await expect(page.getByRole("heading", { name: "Payments" })).toBeVisible();
