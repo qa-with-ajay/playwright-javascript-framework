@@ -10,7 +10,7 @@ test.describe("Procurement request validation and isolation", () => {
   test.beforeEach(async ({page,erpBaseURL}) => {
     requireProcurementCredentials(test);
     await procurementSession(page,erpBaseURL);
-    fixtures=await procurementFixtures(page,erpBaseURL);
+    fixtures=await procurementFixtures(page,erpBaseURL);\n    test.skip(!fixtures.suppliers[0], "An active supplier is required for procurement validation setup.");
   });
   const supplier=()=>fixtures.suppliers[0];
   const product=()=>fixtures.products.find(p=>!p.variants?.length);
@@ -65,7 +65,7 @@ test.describe("Procurement request validation and isolation", () => {
 
   test("PRC-VAL-006 · unsupported purchase unit is rejected",async({page,erpBaseURL,db})=>{
     const p=product(); test.skip(!p,"Purchasable product required.");
-    const unsupported=["PCS","SQFT","BOX","RFT","ROLL","METER","KG","LITRE","BUNDLE","SET"].find(u=>u!==p.baseUnit && !(p.purchaseUnitConversions||[]).some(c=>c.unit===u));
+    const unsupported=["PCS","SQFT","BOX","RFT","ROLL","METER","KG","LITRE","BUNDLE","SET"].find(u=>u!==p.baseUnit && !(p.unitConversions||[]).some(c=>c.unit===u));
     test.skip(!unsupported,"Product has every supported purchase unit configured; select a different fixture product.");
     const before=await orderCount(db);
     const r=await createOrder(page,erpBaseURL,orderPayload(supplier(),[{product:p,unit:unsupported}]));
@@ -73,9 +73,9 @@ test.describe("Procurement request validation and isolation", () => {
   });
 
   test("PRC-VAL-007 · conversion that rounds to zero is rejected",async({page,erpBaseURL,db})=>{
-    const p=fixtures.products.find(x=>(x.purchaseUnitConversions||[]).some(c=>Number(c.conversionFactor)>0 && Number(c.precision)>=0));
+    const p=fixtures.products.find(x=>(x.unitConversions||[]).some(c=>Number(c.conversionFactor)>0 && Number(c.precision)>=0));
     test.skip(!p,"A product with alternate purchase-unit conversion is required.");
-    const conversion=p.purchaseUnitConversions.find(c=>Number(c.conversionFactor)>0);
+    const conversion=p.unitConversions.find(c=>Number(c.conversionFactor)>0);
     const qty=(0.1/Number(conversion.conversionFactor)).toFixed(4);
     test.skip(Number(qty)<=0 || Number(qty)*Number(conversion.conversionFactor)>=Math.pow(10,-Number(conversion.precision))/2,"No quantity small enough to round to zero for this conversion.");
     const before=await orderCount(db);
