@@ -31,8 +31,10 @@ test.describe("Procurement request validation and isolation", () => {
   });
 
   test("PRC-VAL-002 · supplier from another business unit is rejected",async({page,erpBaseURL,db})=>{
-    const id=process.env.ERP_CROSS_UNIT_SUPPLIER_ID;
-    test.skip(!id,"Set ERP_CROSS_UNIT_SUPPLIER_ID to a supplier from another BU.");
+    const current = await db.query('SELECT "businessUnitId" FROM "Supplier" WHERE "id"=$1',[supplier().id]);
+    const other = await db.query('SELECT "id" FROM "Supplier" WHERE "businessUnitId"<>$1 AND "isActive"=true LIMIT 1',[current.rows[0].businessUnitId]);
+    const id = process.env.ERP_CROSS_UNIT_SUPPLIER_ID || other.rows[0]?.id;
+    test.skip(!id,"The QA database needs an active supplier in a second business unit for this isolation test.");
     const p=product(); test.skip(!p,"Purchasable product required.");
     const before=await orderCount(db);
     const r=await createOrder(page,erpBaseURL,orderPayload({id},[{product:p}]));
@@ -43,6 +45,16 @@ test.describe("Procurement request validation and isolation", () => {
     const id=await createInactiveProduct(page,erpBaseURL);
     const before=await orderCount(db);
     const r=await createOrder(page,erpBaseURL,orderPayload(supplier(),[{product:{id,baseUnit:"PCS",purchasePrice:1,gstPercentage:0}}]));
+    expect(r.response.status()).toBe(400); await expectNoOrderSideEffect(db,before);
+  });
+
+  test("PRC-VAL-003b · product from another business unit is rejected",async({page,erpBaseURL,db})=>{
+    const current = await db.query('SELECT "businessUnitId" FROM "Product" WHERE "id"=$1',[product().id]);
+    const other = await db.query('SELECT "id" FROM "Product" WHERE "businessUnitId"<>$1 AND "isActive"=true LIMIT 1',[current.rows[0].businessUnitId]);
+    const id = process.env.ERP_CROSS_UNIT_PRODUCT_ID || other.rows[0]?.id;
+    test.skip(!id,"The QA database needs an active product in a second business unit for this isolation test.");
+    const before=await orderCount(db);
+    const r=await createOrder(page,erpBaseURL,orderPayload(supplier(),[{product:{id,baseUnit:"PCS",purchasePrice:10,gstPercentage:0}}]));
     expect(r.response.status()).toBe(400); await expectNoOrderSideEffect(db,before);
   });
 
