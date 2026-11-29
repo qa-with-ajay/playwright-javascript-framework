@@ -112,16 +112,29 @@ test.describe("SALE-002 · GST partial-payment sale", () => {
       if (response.status() !== 200) return null;
       const body = await response.json();
       return body.items.find((item) => item.id === saleId) ?? null;
-    }, { timeout: 10_000 }).toMatchObject({
-      id: saleId,
-      taxMode: "GST",
-      paymentStatus: "PARTIAL"
-    });
+    }, { timeout: 10_000 }).not.toBeNull();
 
     const salesResponse = await page.request.get(salesUrl.toString());
     expect(salesResponse.status()).toBe(200);
     const salesBody = await salesResponse.json();
     const sale = salesBody.items.find((item) => item.id === saleId);
+
+    // Capture the payment ledger summary as diagnostics before asserting status.
+    const paymentResponse = await page.request.get(
+      new URL(`/api/sales/${saleId}/payments`, erpBaseURL).toString()
+    );
+    expect(paymentResponse.status(), "Invoice payment details should be readable").toBe(200);
+    const paymentSummary = await paymentResponse.json();
+    expect(sale.paymentStatus,
+      `Expected a partial payment. Sales list: ${JSON.stringify({
+        total: sale.total,
+        paidAmount: sale.paidAmount,
+        balanceDue: sale.balanceDue,
+        returnedAmount: sale.returnedAmount,
+        creditBalance: sale.creditBalance,
+        paymentStatus: sale.paymentStatus
+      })}. Payment endpoint: ${JSON.stringify(paymentSummary)}. Expected initial payment: ${amountReceived}.`
+    ).toBe("PARTIAL");
     expect(sale).toBeTruthy();
     expect(sale.customerName).toBe(customerName);
     expect(amount(sale.total)).toBe(expectedTotal);
