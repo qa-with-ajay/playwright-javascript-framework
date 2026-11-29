@@ -182,7 +182,6 @@ test.describe("INV-UI · Inventory browser end-to-end", () => {
     const existing = existingBalances.find((item) => Number(item.quantity) >= 1 && item.variant == null);
     expect(existing, "UI fixture seeding should provide positive stock").toBeTruthy();
 
-    const fixtures = await ensureUiFixtures(page, erpBaseURL);
     const product = fixtures.products.find((item) => item.id === existing.product.id);
     expect(product).toBeTruthy();
 
