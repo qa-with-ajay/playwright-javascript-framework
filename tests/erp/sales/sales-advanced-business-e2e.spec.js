@@ -88,7 +88,8 @@ test.describe("Sales advanced inventory allocation · API + database reconciliat
     expect(Number(allocation.rows[0].allocated_quantity)).toBe(6);
     expect(Number(allocation.rows[0].base_quantity)).toBe(1);
     expect(allocation.rows[0].unit).toBe("PCS");
-    expect(Number(allocation.rows[0].factor)).toBeCloseTo(6, 8);
+    // Stored conversion factor is expressed as base-unit quantity per allocated stock unit.
+    expect(Number(allocation.rows[0].factor)).toBeCloseTo(1 / 6, 8);
 
     const after = await db.query(
       'SELECT "quantity"::text AS quantity FROM "StockBalance" WHERE "id" = $1',
