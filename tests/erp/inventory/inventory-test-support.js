@@ -5,9 +5,51 @@ const email=process.env.ERP_ADMIN_EMAIL, password=process.env.ERP_ADMIN_PASSWORD
 export function requireInventoryCredentials(test){ requireCredentials(test,{email,password},"inventory admin"); }
 export async function inventorySession(page){ await signInThroughUI(page,{roleCode,email,password}); }
 export async function inventoryFixtures(page,base){
- const [pr,lr]=await Promise.all([page.request.get(new URL("/api/inventory/products?page=1&pageSize=100",base).toString()),page.request.get(new URL("/api/inventory/stock/locations",base).toString())]);
- expect(pr.status()).toBe(200); expect(lr.status()).toBe(200);
- const p=await pr.json(),l=await lr.json(); return {products:p.items||[],locations:l.items||[]};
+ const read=async()=>{
+  const [pr,lr]=await Promise.all([
+   page.request.get(new URL("/api/inventory/products?page=1&pageSize=100",base).toString()),
+   page.request.get(new URL("/api/inventory/stock/locations",base).toString()),
+  ]);
+  expect(pr.status(),"Inventory product fixture discovery must succeed").toBe(200);
+  expect(lr.status(),"Inventory location fixture discovery must succeed").toBe(200);
+  const p=await pr.json(),l=await lr.json();
+  return {products:p.items||[],locations:l.items||[]};
+ };
+ let f=await read();
+ while(f.locations.length<2){
+  const token=randomUUID(),code=`PWLOC${token.replace(/-/g,"").slice(0,10)}`.toUpperCase();
+  const response=await page.request.post(new URL("/api/inventory/locations",base).toString(),{
+   data:{name:`PW Inventory Location ${token.slice(0,8)}`,code},
+  });
+  const raw=await response.text();
+  expect(response.status(),raw).toBe(201);
+  f=await read();
+ }
+ if(!f.products.some(x=>x.isActive&&Number(x._count?.variants||0)===0)){
+  const token=randomUUID();
+  const response=await page.request.post(new URL("/api/inventory/products",base).toString(),{
+   data:{name:`PW Inventory Product ${token.slice(0,8)}`,sku:`PW-INV-${token.replace(/-/g,"").slice(0,12)}`,productType:"STANDARD",baseUnit:"PCS",sellingPrice:"100.00",gstPercentage:"0",minimumStock:"0"},
+  });
+  const raw=await response.text();
+  expect(response.status(),raw).toBe(201);
+  f=await read();
+ }
+ if(!f.products.some(x=>x.isActive&&Number(x._count?.variants||0)>0)){
+  const token=randomUUID();
+  const response=await page.request.post(new URL("/api/inventory/products",base).toString(),{
+   data:{name:`PW Inventory Variant Product ${token.slice(0,8)}`,sku:`PW-INV-VAR-${token.replace(/-/g,"").slice(0,10)}`,productType:"STANDARD",baseUnit:"PCS",sellingPrice:"100.00",gstPercentage:"0",minimumStock:"0"},
+  });
+  const raw=await response.text();
+  expect(response.status(),raw).toBe(201);
+  const product=JSON.parse(raw);
+  const variantResponse=await page.request.post(new URL(`/api/inventory/products/${product.id}/variants`,base).toString(),{
+   data:{attributes:{Finish:"Matte",Size:"Standard"}},
+  });
+  const variantRaw=await variantResponse.text();
+  expect(variantResponse.status(),variantRaw).toBe(201);
+  f=await read();
+ }
+ return f;
 }
 export const nonVariantProduct=f=>f.products.find(p=>p.isActive&&Number(p._count?.variants||0)===0);
 export const variantProduct=f=>f.products.find(p=>p.isActive&&Number(p._count?.variants||0)>0);
