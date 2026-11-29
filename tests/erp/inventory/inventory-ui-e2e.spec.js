@@ -230,7 +230,6 @@ test.describe("INV-UI · Inventory browser end-to-end", () => {
     await page.getByLabel("Movement type").selectOption("TRANSFER");
     await page.getByLabel("From location").selectOption(source.id);
     await page.getByLabel("To location").selectOption(destination.id);
-    await page.pause()
     await chooseProduct(page, product);
     await page.getByLabel("Quantity").fill("1");
     await page.getByLabel("Reference").fill(reference);
