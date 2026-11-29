@@ -74,7 +74,7 @@ test.describe("Procurement request validation and isolation", () => {
   });
 
   test("PRC-VAL-007 · conversion that rounds to zero is rejected",async({page,erpBaseURL,db})=>{
-    const p=fixtures.products.find(x=>(x.unitConversions||[]).some(c=>Number(c.conversionFactor)>0 && Number(c.precision)>=0));
+    const p=fixtures.products.find(x=>!x.variants?.length && (x.unitConversions||[]).some(c=>Number(c.conversionFactor)>0 && Number(c.precision)>=0));
     test.skip(!p,"A product with alternate purchase-unit conversion is required.");
     const conversion=p.unitConversions.find(c=>Number(c.conversionFactor)>0);
     const qty=(0.1/Number(conversion.conversionFactor)).toFixed(4);
