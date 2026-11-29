@@ -182,3 +182,53 @@ export async function fetchOrder(db, orderId) {
 export function round2(value) {
   return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 }
+
+export async function createInactiveSupplier(page, erpBaseURL) {
+  const created = await page.request.post(new URL("/api/suppliers", erpBaseURL).toString(), {
+    data: { name: `PW Inactive Supplier ${randomUUID()}` },
+  });
+  const raw = await created.text();
+  expect(created.status(), `Inactive supplier fixture creation failed: ${raw}`).toBe(201);
+  const supplier = JSON.parse(raw);
+  const updated = await page.request.patch(new URL(`/api/suppliers/${supplier.id}`, erpBaseURL).toString(), {
+    data: { isActive: false },
+  });
+  expect(updated.status(), `Inactive supplier fixture update failed: ${await updated.text()}`).toBe(200);
+  return supplier.id;
+}
+
+export async function createInactiveProduct(page, erpBaseURL) {
+  const token = randomUUID();
+  const created = await page.request.post(new URL("/api/inventory/products", erpBaseURL).toString(), {
+    data: {
+      name: `PW Inactive Product ${token.slice(0, 8)}`,
+      sku: `PW-INACTIVE-${token.replace(/-/g, "").slice(0, 12)}`,
+      productType: "STANDARD", baseUnit: "PCS", sellingPrice: "10.00",
+      gstPercentage: "0", minimumStock: "0",
+    },
+  });
+  const raw = await created.text();
+  expect(created.status(), `Inactive product fixture creation failed: ${raw}`).toBe(201);
+  const product = JSON.parse(raw);
+  const updated = await page.request.patch(new URL(`/api/inventory/products/${product.id}`, erpBaseURL).toString(), {
+    data: { isActive: false },
+  });
+  expect(updated.status(), `Inactive product fixture update failed: ${await updated.text()}`).toBe(200);
+  return product.id;
+}
+
+export async function createInactiveLocation(page, erpBaseURL) {
+  const token = randomUUID();
+  const code = `PWLOC${token.replace(/-/g, "").slice(0, 10)}`.toUpperCase();
+  const created = await page.request.post(new URL("/api/inventory/locations", erpBaseURL).toString(), {
+    data: { name: `PW Inactive Location ${token.slice(0, 8)}`, code },
+  });
+  const raw = await created.text();
+  expect(created.status(), `Inactive location fixture creation failed: ${raw}`).toBe(201);
+  const location = JSON.parse(raw);
+  const updated = await page.request.patch(new URL(`/api/inventory/locations/${location.id}`, erpBaseURL).toString(), {
+    data: { isActive: false },
+  });
+  expect(updated.status(), `Inactive location fixture update failed: ${await updated.text()}`).toBe(200);
+  return location.id;
+}
