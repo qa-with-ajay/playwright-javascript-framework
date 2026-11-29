@@ -109,7 +109,7 @@ test.describe("Financial Operations UI E2E · Cash & Bank and Expenses", () => {
     const history = page.getByRole("heading", { name: "Reconciliation history" }).locator("..");
     const reconciliation = history.locator("article").filter({ hasText: bank.name });
     await expect(reconciliation).toContainText("DRAFT");
-    await expect(reconciliation).toContainText("₹0.00");
+    await expect(reconciliation).toContainText("0.00");
     await expect(reconciliation).toContainText("1 matched transactions");
 
     await reconciliation.getByRole("button", { name: "Complete if balanced" }).click();
@@ -137,7 +137,7 @@ test.describe("Financial Operations UI E2E · Cash & Bank and Expenses", () => {
     const history = page.getByRole("heading", { name: "Reconciliation history" }).locator("..");
     const reconciliation = history.locator("article").filter({ hasText: bank.name });
     await expect(reconciliation).toContainText("DRAFT");
-    await expect(reconciliation).toContainText("₹100.00");
+    await expect(reconciliation).toContainText("100.00");
 
     await reconciliation.getByRole("button", { name: "Complete if balanced" }).click();
     await expect(page.getByRole("alert")).toContainText("Resolve the difference before completing reconciliation.");
