@@ -82,9 +82,9 @@ test.describe("Procurement business E2E regression", () => {
 
   test("PRC-E2E-006 · purchase unit conversion stores converted base quantity", async ({page,erpBaseURL,db}) => {
     await need(supplier(),"Active supplier required.");
-    const p=fixtures.products.find(x=>x.purchaseUnitConversions?.length && Number(x.purchasePrice)>0);
+    const p=fixtures.products.find(x=>x.unitConversions?.length && Number(x.purchasePrice)>0);
     await need(p,"No product with configured alternate purchase unit is available.");
-    const conversion=p.purchaseUnitConversions[0];
+    const conversion=p.unitConversions[0];
     const {response,body}=await createOrder(page,erpBaseURL,orderPayload(supplier(),[{product:p,quantity:"2",unit:conversion.unit}],"NON_GST"));
     expect(response.status()).toBe(201);
     const rows=await fetchOrder(db,body.purchaseOrderId);
