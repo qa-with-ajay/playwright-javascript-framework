@@ -17,13 +17,117 @@ export async function procurementSession(page, erpBaseURL) {
 }
 
 export async function procurementFixtures(page, erpBaseURL) {
-  const optionsResponse = await page.request.get(new URL("/api/purchases/options?page=1&pageSize=100", erpBaseURL).toString());
-  expect(optionsResponse.status()).toBe(200);
-  const options = await optionsResponse.json();
-  const productsResponse = await page.request.get(new URL("/api/purchases/products?page=1&pageSize=100", erpBaseURL).toString());
-  expect(productsResponse.status()).toBe(200);
-  const products = await productsResponse.json();
-  return { suppliers: options.suppliers || [], locations: options.locations || [], products: products.items || [] };
+  const getOptions = async () => {
+    const response = await page.request.get(new URL("/api/purchases/options?page=1&pageSize=100", erpBaseURL).toString());
+    expect(response.status(), "Procurement supplier/location discovery must succeed").toBe(200);
+    return response.json();
+  };
+  const getProducts = async () => {
+    const response = await page.request.get(new URL("/api/purchases/products?page=1&pageSize=100", erpBaseURL).toString());
+    expect(response.status(), "Procurement product discovery must succeed").toBe(200);
+    return response.json();
+  };
+
+  let options = await getOptions();
+  let productsBody = await getProducts();
+  const suppliers = options.suppliers || [];
+  const locations = options.locations || [];
+  const products = productsBody.items || [];
+
+  // Provision isolated, business-unit-scoped test fixtures through ERP APIs.
+  // This avoids relying on manually curated QA master data and never writes to the DB directly.
+  if (!suppliers.length) {
+    const response = await page.request.post(new URL("/api/suppliers", erpBaseURL).toString(), {
+      data: { name: `PW Procurement Supplier ${randomUUID()}` },
+    });
+    const raw = await response.text();
+    expect(response.status(), `Supplier fixture creation failed: ${raw}`).toBe(201);
+    options = await getOptions();
+  }
+
+  if (!(options.locations || []).length) {
+    const code = `PWPRC${randomUUID().replace(/-/g, "").slice(0, 10)}`.toUpperCase();
+    const response = await page.request.post(new URL("/api/inventory/locations", erpBaseURL).toString(), {
+      data: { name: `PW Procurement Location ${code}`, code },
+    });
+    const raw = await response.text();
+    expect(response.status(), `Stock location fixture creation failed: ${raw}`).toBe(201);
+    options = await getOptions();
+  }
+
+  const createProduct = async (label, gstPercentage = "18") => {
+    const token = randomUUID();
+    const response = await page.request.post(new URL("/api/inventory/products", erpBaseURL).toString(), {
+      data: {
+        name: `PW Procurement ${label} ${token.slice(0, 8)}`,
+        sku: `PW-PRC-${label}-${token.replace(/-/g, "").slice(0, 12)}`,
+        productType: "STANDARD",
+        baseUnit: "PCS",
+        sellingPrice: "25.00",
+        gstPercentage,
+        minimumStock: "0",
+      },
+    });
+    const raw = await response.text();
+    expect(response.status(), `Product fixture creation failed: ${raw}`).toBe(201);
+    const product = JSON.parse(raw);
+    // Purchase unit cost is supplied explicitly in orderPayload; the purchase master
+    // price is not writable through the product create contract.
+    return { ...product, purchasePrice: "10.0000", gstPercentage };
+  };
+
+  const ensureProductCount = async (count) => {
+    const current = productsBody.items || [];
+    const created = [];
+    while (current.length + created.length < count) created.push(await createProduct(`BASE-${created.length + 1}`));
+    return [...current, ...created];
+  };
+
+  const ensureVariantProduct = async () => {
+    const existing = products.find((item) => item.variants?.length && Number(item.purchasePrice) >= 0);
+    if (existing) return existing;
+    const product = await createProduct("VARIANT");
+    const response = await page.request.post(new URL(`/api/inventory/products/${product.id}/variants`, erpBaseURL).toString(), {
+      data: { attributes: { Finish: "Matte" } },
+    });
+    const raw = await response.text();
+    expect(response.status(), `Variant fixture creation failed: ${raw}`).toBe(201);
+    const variant = JSON.parse(raw);
+    return { ...product, variants: [variant] };
+  };
+
+  const ensureConversionProduct = async () => {
+    const existing = products.find((item) => item.unitConversions?.length && Number(item.purchasePrice) >= 0);
+    if (existing) return existing;
+    const product = await createProduct("CONVERSION", "0");
+    const response = await page.request.post(new URL(`/api/inventory/products/${product.id}/units`, erpBaseURL).toString(), {
+      data: {
+        unit: "BOX",
+        conversionFactor: "6",
+        isPurchaseUnit: true,
+        isSalesUnit: false,
+        precision: 0,
+        roundingMode: "HALF_UP",
+      },
+    });
+    const raw = await response.text();
+    expect(response.status(), `Purchase unit conversion fixture creation failed: ${raw}`).toBe(200);
+    return { ...product, unitConversions: [{ unit: "BOX", conversionFactor: "6", precision: 0, roundingMode: "HALF_UP" }] };
+  };
+
+  let finalProducts = await ensureProductCount(2);
+  const variantProduct = await ensureVariantProduct();
+  const conversionProduct = await ensureConversionProduct();
+  finalProducts = [
+    ...finalProducts.filter((item) => item.id !== variantProduct.id && item.id !== conversionProduct.id),
+    variantProduct,
+    conversionProduct,
+  ];
+  return {
+    suppliers: options.suppliers || [],
+    locations: options.locations || [],
+    products: finalProducts,
+  };
 }
 
 export function orderPayload(supplier, productLines, taxMode = "GST", overrides = {}) {
