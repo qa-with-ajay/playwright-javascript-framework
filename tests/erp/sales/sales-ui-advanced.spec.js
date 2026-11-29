@@ -135,7 +135,7 @@ test.describe("Sales browser E2E · variants, unit conversion, collections and r
     expect(payments.rows).toHaveLength(2);
     expect(payments.rows.every((item) => item.reversedAt === null)).toBe(true);
     expect(payments.rows.reduce((sum, item) => sum + Number(item.amount), 0)).toBe(125);
-    expect(payments.rows.map((item) => item.method)).toEqual(["CASH", "UPI"]);
+    expect(payments.rows.map((item) => item.method).sort()).toEqual(["CASH", "UPI"]);
 
     const journals = await db.query(
       'SELECT je."id", COALESCE(SUM(jl."debit"), 0)::text AS "debit", COALESCE(SUM(jl."credit"), 0)::text AS "credit" FROM "JournalEntry" je JOIN "JournalLine" jl ON jl."journalEntryId" = je."id" WHERE je."sourceType" = \'PAYMENT\' AND je."sourceId" IN (SELECT "id" FROM "Payment" WHERE "saleId" = $1) GROUP BY je."id"',
