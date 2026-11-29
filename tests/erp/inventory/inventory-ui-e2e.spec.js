@@ -114,6 +114,7 @@ test.describe("INV-UI · Inventory browser end-to-end", () => {
   test("INV-UI-002 · Search current stock by product SKU and filter by location", async ({ page, erpBaseURL }) => {
     await openStock(page, erpBaseURL);
     const fixtures = await ensureUiFixtures(page, erpBaseURL);
+    await page.reload();
     const availableBalances = await stock(page, erpBaseURL);
     const existingBalance = availableBalances.find((item) => item.product?.sku && item.location?.id);
     expect(existingBalance, "UI fixture seeding should provide a stock balance").toBeTruthy();
@@ -135,6 +136,7 @@ test.describe("INV-UI · Inventory browser end-to-end", () => {
   test("INV-UI-003 · Record stock inward through the browser and verify persisted balance", async ({ page, erpBaseURL, db }) => {
     await openStock(page, erpBaseURL);
     const fixtures = await ensureUiFixtures(page, erpBaseURL);
+    await page.reload();
     const product = nonVariantProduct(fixtures);
     expect(product, "UI fixture seeding should provide an active non-variant product").toBeTruthy();
     expect(fixtures.locations.length).toBeGreaterThan(0);
@@ -177,6 +179,7 @@ test.describe("INV-UI · Inventory browser end-to-end", () => {
   test("INV-UI-004 · Record stock outward through the browser and verify persisted balance", async ({ page, erpBaseURL, db }) => {
     await openStock(page, erpBaseURL);
     const fixtures = await ensureUiFixtures(page, erpBaseURL);
+    await page.reload();
     const existingBalances = await stock(page, erpBaseURL);
     const existing = existingBalances.find((item) => Number(item.quantity) >= 1 && item.variant == null);
     expect(existing, "UI fixture seeding should provide positive stock").toBeTruthy();
@@ -211,6 +214,7 @@ test.describe("INV-UI · Inventory browser end-to-end", () => {
   test("INV-UI-005 · Record stock adjustment increase through the browser", async ({ page, erpBaseURL, db }) => {
     await openStock(page, erpBaseURL);
     const fixtures = await ensureUiFixtures(page, erpBaseURL);
+    await page.reload();
     const product = nonVariantProduct(fixtures);
     expect(product).toBeTruthy();
     expect(fixtures.locations.length).toBeGreaterThan(0);
@@ -244,6 +248,7 @@ test.describe("INV-UI · Inventory browser end-to-end", () => {
   test("INV-UI-006 · Prevent outward movement when requested quantity exceeds available stock", async ({ page, erpBaseURL }) => {
     await openStock(page, erpBaseURL);
     const fixtures = await ensureUiFixtures(page, erpBaseURL);
+    await page.reload();
     const existingBalances = await stock(page, erpBaseURL);
     const existing = existingBalances.find((item) => item.variant == null && Number(item.quantity) > 0);
     expect(existing, "UI fixture seeding should provide positive stock").toBeTruthy();
@@ -260,6 +265,7 @@ test.describe("INV-UI · Inventory browser end-to-end", () => {
   test("INV-UI-007 · Transfer stock between locations through the browser", async ({ page, erpBaseURL, db }) => {
     await openStock(page, erpBaseURL);
     const fixtures = await ensureUiFixtures(page, erpBaseURL);
+    await page.reload();
     const existingBalances = await stock(page, erpBaseURL);
     const sourceBalance = existingBalances.find((item) =>
       item.variant == null &&
