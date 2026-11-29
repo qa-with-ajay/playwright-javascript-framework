@@ -46,7 +46,8 @@ test.describe("Procurement business E2E regression", () => {
     await need(supplier(), "Active supplier required.");
     const p = fixtures.products.find(x => !x.variants?.length && Number(x.purchasePrice) > 0 && Number(x.gstPercentage) > 0); await need(p, "GST-rated non-variant product required.");
     const qty = 3, cost = Number(p.purchasePrice).toFixed(4), gst = Number(p.gstPercentage);
-    const subtotal = round2(qty * Number(cost)), tax = round2(subtotal * gst / 100);\n    await need(tax > 0, "Selected product must produce a non-zero GST amount for this test.");
+    const subtotal = round2(qty * Number(cost)), tax = round2(subtotal * gst / 100);
+    await need(tax > 0, "Selected product must produce a non-zero GST amount for this test.");
     const { response, body } = await createOrder(page, erpBaseURL, orderPayload(supplier(), [{ product:p, quantity:String(qty), unitCost:cost }], "GST"));
     expect(response.status()).toBe(201);
     const rows = await fetchOrder(db, body.purchaseOrderId);
