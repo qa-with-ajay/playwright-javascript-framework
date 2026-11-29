@@ -38,7 +38,7 @@ test.describe("Inventory business E2E regression",()=>{
   need(test,p()&&l()&&l2(),"Product and two active locations required.");const x=p(),a=l(),b=l2();
   expect((await post(page,erpBaseURL,inward(x,a,"5","18.0000"))).response.status()).toBe(201);
   const sourceBefore=await balance(db,x.id,a.id),destBefore=await balance(db,x.id,b.id);
-  const sourceQty=Number(sourceBefore?.quantity||0),sourceCost=Number(sourceBefore?.averageCost||0),destQty=Number(destBefore?.quantity||0),destCost=Number(destBefore?.averageCost||0);
+  const sourceCost=Number(sourceBefore?.averageCost||0),destQty=Number(destBefore?.quantity||0),destCost=Number(destBefore?.averageCost||0);
   const r=await post(page,erpBaseURL,{type:"TRANSFER",productId:x.id,sourceLocationId:a.id,destinationLocationId:b.id,quantity:"2",idempotencyKey:randomUUID()});expect(r.response.status()).toBe(201);
   const expected=(destQty*destCost+2*sourceCost)/(destQty+2);
   expect(Number((await balance(db,x.id,b.id)).averageCost)).toBeCloseTo(expected,4);
@@ -89,6 +89,17 @@ test.describe("Inventory business E2E regression",()=>{
   const total=await db.query('SELECT COALESCE(SUM("quantityDelta"),0)::numeric AS "ledgerQuantity" FROM "StockLedgerEntry" WHERE "productId"=$1 AND "locationId"=$2 AND "variantId" IS NULL AND "stockKind"=\'STANDARD\'',[x.id,y.id]);
   const current=await balance(db,x.id,y.id);
   expect(Number(current.quantity)).toBeCloseTo(Number(total.rows[0].ledgerQuantity),6);
+ });
+
+ test("INV-E2E-018 · transfer idempotency replays without moving stock twice",async({page,erpBaseURL,db})=>{
+  need(test,p()&&l()&&l2(),"Product and two active locations required.");const x=p(),a=l(),d=l2();
+  expect((await post(page,erpBaseURL,inward(x,a,"6","16.0000"))).response.status()).toBe(201);
+  const beforeA=await balance(db,x.id,a.id),beforeD=await balance(db,x.id,d.id);
+  const body={type:"TRANSFER",productId:x.id,sourceLocationId:a.id,destinationLocationId:d.id,quantity:"2",idempotencyKey:randomUUID()};
+  const first=await post(page,erpBaseURL,body),replay=await post(page,erpBaseURL,body);
+  expect(first.response.status()).toBe(201);expect(replay.response.status()).toBe(200);expect(replay.body.replayed).toBe(true);expect(replay.body.movementId).toBe(first.body.movementId);
+  expect(Number((await balance(db,x.id,a.id)).quantity)).toBeCloseTo(Number(beforeA.quantity)-2,6);
+  expect(Number((await balance(db,x.id,d.id)).quantity)).toBeCloseTo(Number(beforeD?.quantity||0)+2,6);
  });
 
 });
