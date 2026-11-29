@@ -116,6 +116,19 @@ test.describe("Financial Operations UI E2E · Cash & Bank and Expenses", () => {
     await expect(page.getByRole("status")).toContainText("Bank reconciliation completed.");
     await expect(reconciliation).toContainText("RECONCILED");
     await expect(reconciliation).not.toContainText("Complete if balanced");
+
+    const persistedResponse = await page.request.get(new URL("/api/financial/reconciliations", erpBaseURL).toString());
+    expect(persistedResponse.status()).toBe(200);
+    const persisted = await persistedResponse.json();
+    const saved = persisted.reconciliations.find((item) =>
+      item.paymentAccount.id === bank.id &&
+      item.statementDate.slice(0, 10) === date &&
+      Number(item.difference) === 0
+    );
+    expect(saved).toBeTruthy();
+    expect(saved.status).toBe("RECONCILED");
+    expect(saved._count.items).toBe(1);
+    expect(saved.items).toHaveLength(1);
   });
 
   test("prevents completing a reconciliation with a non-zero difference through the UI", async ({ page, erpBaseURL }) => {
@@ -143,6 +156,18 @@ test.describe("Financial Operations UI E2E · Cash & Bank and Expenses", () => {
     await expect(page.getByRole("alert")).toContainText("Resolve the difference before completing reconciliation.");
     await expect(reconciliation).toContainText("DRAFT");
     await expect(reconciliation).not.toContainText("RECONCILED");
+
+    const persistedResponse = await page.request.get(new URL("/api/financial/reconciliations", erpBaseURL).toString());
+    expect(persistedResponse.status()).toBe(200);
+    const persisted = await persistedResponse.json();
+    const saved = persisted.reconciliations.find((item) =>
+      item.paymentAccount.id === bank.id &&
+      item.statementDate.slice(0, 10) === date &&
+      Number(item.difference) === 100
+    );
+    expect(saved).toBeTruthy();
+    expect(saved.status).toBe("DRAFT");
+    expect(saved._count.items).toBe(0);
   });
 
 });
