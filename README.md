@@ -234,7 +234,7 @@ The Sales module suite is under `tests/erp/sales/` and retains the existing brow
 - `sale-001-gst-cash-e2e.spec.js` — SALE-001: browser login and GST cash invoice workflow, followed by read-only verification of the sale, payment, stock movement/ledger and posted accounting journals.
 - `sale-002-gst-partial-payment.spec.js` — SALE-002: browser-driven identified-customer GST invoice with a partial cash payment and balance/status checks.
 - `sales-advanced-business-e2e.spec.js` — SALE-ADV-001 to SALE-ADV-003: creates test products, variants, unit conversions and stock through authenticated ERP APIs; then creates sales through the Sales API and reconciles persisted variant stock, converted base quantities, and material-remnant quantities in PostgreSQL.
-- `sales-ui-advanced.spec.js` — SALE-UI-003 and SALE-UI-004: creates and sells a selected variant through the browser UI, and sells using a configured alternate unit while verifying base-stock conversion in PostgreSQL.
+- `sales-ui-advanced.spec.js` — SALE-UI-003 through SALE-UI-006: sells a selected variant through the browser UI; sells using an alternate unit and verifies base-stock conversion; collects a remaining invoice balance through the invoice payment panel; and records a customer return while verifying original stock restoration.
 - `sales-api-validation.spec.js` and `sales-api.spec.js` — unauthenticated access, malformed sale payload, invalid pagination and invalid invoice identifier checks.
 - `sales-test-support.js` — reusable sign-in, product/variant/unit setup, stock receipt and sale helpers. All fixture mutations go through supported ERP endpoints; no SQL writes are used.
 
@@ -257,7 +257,7 @@ npm run test:sales:validation
 npm run test:sales
 ```
 
-The advanced API scenarios and the new variant/alternate-unit browser scenarios are implemented but have not been executed against the local ERP environment from this GitHub session. Treat them as ready for local execution, not as passing, until the test run completes. The remnant scenario remains API-driven with database verification.
+The advanced API scenarios and the browser scenarios for variants, alternate units, later payment collection and customer returns are implemented but have not been executed against the local ERP environment from this GitHub session. Treat them as ready for local execution, not as passing, until the test run completes. The material-remnant scenario remains API-driven with database verification.
 
 
 ## Accounting module automation
