@@ -65,7 +65,7 @@ test.describe("Accounting UI E2E · Chart of Accounts and Journal Vouchers", () 
     await expect(row.getByRole("button", { name: "Reverse" })).toBeVisible();
 
     await page.goto(new URL("/financial/reports/trial-balance", erpBaseURL).toString());
-    await page.pause()
+    // Keep this assertion non-interactive so the UI suite is CI-safe.
     await expect(page.getByRole('heading', { name: 'Trial Balance' })).toBeVisible();
     await expect(page.getByText(debitName)).toBeVisible();
     await expect(page.getByText(creditName)).toBeVisible();
