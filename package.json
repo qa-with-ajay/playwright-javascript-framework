@@ -22,7 +22,11 @@
     "test:procurement": "playwright test tests/erp/procurement",
     "test:procurement:headed": "playwright test tests/erp/procurement --headed",
     "test:procurement:business": "playwright test tests/erp/procurement/procurement-business-e2e.spec.js",
-    "test:procurement:validation": "playwright test tests/erp/procurement/procurement-validation.spec.js"
+    "test:procurement:validation": "playwright test tests/erp/procurement/procurement-validation.spec.js",
+    "test:inventory": "playwright test tests/erp/inventory",
+    "test:inventory:business": "playwright test tests/erp/inventory/inventory-business-e2e.spec.js",
+    "test:inventory:validation": "playwright test tests/erp/inventory/inventory-validation.spec.js",
+    "test:inventory:headed": "playwright test tests/erp/inventory --headed"
   },
   "devDependencies": {
     "@playwright/test": "^1.58.2",
