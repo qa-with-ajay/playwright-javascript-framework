@@ -155,9 +155,7 @@ test.describe("Accounting API · chart of accounts, journals and reports", () =>
       const account = await createAccountingAccount(page, erpBaseURL, {
         name: accountingToken("Out of period account"), type: "ASSET",
       });
-      const outsideDate = period.endDate.slice(0, 10) < "9999-12-31"
-        ? new Date(new Date(period.endDate).getTime() + 86_400_000).toISOString().slice(0, 10)
-        : "1900-01-01";
+      const outsideDate = "1900-01-01";
       const outside = await page.request.post(new URL("/api/financial/journals", erpBaseURL).toString(), {
         data: {
           entryDate: outsideDate, narration: accountingToken("Outside period"),
