@@ -26,7 +26,7 @@ test.describe("Accounting UI E2E · Chart of Accounts and Journal Vouchers", () 
     await page.getByLabel("Account name").fill(debitName);
     await page.getByLabel("Account type").selectOption("ASSET");
     await page.getByRole("button", { name: "Create account" }).click();
-    await expect(page.getByText(debitCode)).toBeVisible();
+    await expect(page.getByText(debitCode,{exact:true})).toBeVisible();
 
     await page.getByLabel("Account code").fill(creditCode);
     await page.getByLabel("Account name").fill(creditName);
@@ -65,7 +65,8 @@ test.describe("Accounting UI E2E · Chart of Accounts and Journal Vouchers", () 
     await expect(row.getByRole("button", { name: "Reverse" })).toBeVisible();
 
     await page.goto(new URL("/financial/reports/trial-balance", erpBaseURL).toString());
-    await expect(page.getByText("Trial Balance")).toBeVisible();
+    await page.pause()
+    await expect(page.getByRole('heading', { name: 'Trial Balance' })).toBeVisible();
     await expect(page.getByText(debitName)).toBeVisible();
     await expect(page.getByText(creditName)).toBeVisible();
   });

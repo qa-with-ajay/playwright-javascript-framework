@@ -5,8 +5,6 @@ export function loadEnv(defaultEnvironment = "qa") {
   console.log(process.env.ENV|| process.env.ENVIRONMENT)
   const environment = process.env.ENV || process.env.ENVIRONMENT || defaultEnvironment;
   const envPath = path.resolve(process.cwd(), `config/env/.env.${environment}`);
-  console.log(envPath)
-
   const result = dotenv.config({ path: envPath });
   if (result.error) {
     if (result.error.code === "ENOENT") {

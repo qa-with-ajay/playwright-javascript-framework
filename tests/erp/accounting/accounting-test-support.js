@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { expect } from "../../../fixtures/erp-fixtures.js";
 
-export const accountingEmail = process.env.ERP_ACCOUNTING_EMAIL || process.env.ERP_ADMIN_EMAIL;
-export const accountingPassword = process.env.ERP_ACCOUNTING_PASSWORD || process.env.ERP_ADMIN_PASSWORD;
-export const accountingRoleCode = process.env.ERP_ACCOUNTING_ROLE_CODE || process.env.ERP_ADMIN_ROLE_CODE || "ADMIN";
+export const accountingEmail = process.env.ERP_ACCOUNT_MANAGER_EMAIL || process.env.ERP_ADMIN_EMAIL;
+export const accountingPassword = process.env.ERP_ACCOUNT_MANAGER_PASSWORD || process.env.ERP_ADMIN_PASSWORD;
+export const accountingRoleCode = process.env.ERP_ACCOUNT_MANAGER_ROLE_CODE || process.env.ERP_ADMIN_ROLE_CODE || "ADMIN";
 
 export async function signInForAccounting(page, erpBaseURL) {
   if (!accountingEmail || !accountingPassword) {
