@@ -176,3 +176,31 @@ Optional IDs for the negative data-availability cases:
 - `ERP_UNAVAILABLE_LOCATION_ID`
 
 Those specific data-dependent cases are skipped with a reason when their optional fixture IDs are not configured. Other validation cases use generated invalid IDs or deliberately invalid request payloads. Tests create their own uniquely keyed purchase orders and receipts; they do not seed, update or delete records directly in PostgreSQL. Run only against the isolated QA database.
+
+
+## Inventory regression suite
+
+The Inventory module suite is implemented under `tests/erp/inventory/`:
+
+- `inventory-business-e2e.spec.js` — INV-E2E-001 through INV-E2E-017: inward/outward stock, adjustments, inter-location transfers, insufficient-stock protection, weighted-average cost, stock filtering/search, movement history, idempotency, variant-specific balances, business-unit isolation and stock-ledger reconciliation.
+- `inventory-validation.spec.js` — INV-VAL-001 through INV-VAL-018: malformed payloads, unsupported movement types, quantity and UUID validation, unavailable products/locations, variant rules, required unit cost/reason, invalid transfers and pagination.
+- `inventory-test-support.js` — authenticated API helpers and SELECT-only database assertions.
+
+The tests use the authenticated Inventory API and the existing read-only PostgreSQL fixture. They do not insert, update or delete records directly in PostgreSQL. Movement tests create uniquely keyed stock transactions through the ERP API, so run them only against the isolated `kb_erp_qa` database. Tests requiring two locations or active variant data skip with an explicit reason when those fixtures are unavailable. Cross-business-unit isolation requires `ERP_CROSS_UNIT_PRODUCT_ID` to identify a product in another unit.
+
+The ERP exposes inward, outward, adjustment and transfer movements. Although `OPENING` exists in the Prisma movement enum/service, it is not currently accepted by the stock-movement request schema; no passing opening-stock API test is claimed. Inventory valuation assertions cover the weighted-average cost persisted by the stock service. General-ledger posting for purchase receipts remains covered by the Procurement suite.
+
+Run with PowerShell:
+
+```powershell
+$env:ENV = "qa"
+npm run test:inventory
+```
+
+Run business and validation suites separately:
+
+```powershell
+npm run test:inventory:business
+npm run test:inventory:validation
+npm run test:inventory:headed
+```
