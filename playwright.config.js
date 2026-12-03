@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 import { loadEnv } from "./config/envLoader.js";
 
-loadEnv("qa");
+loadEnv("local");
 
 // Load configuration after environment variables have been loaded.
 const { default: config } = await import("./config/globalConfig.js");
