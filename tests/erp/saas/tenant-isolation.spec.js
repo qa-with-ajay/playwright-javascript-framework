@@ -71,7 +71,7 @@ test.describe("SAAS-ISO — tenant data and API isolation", () => {
       await readTenantBusinessUnits(pageB);
 
       const productsResponseA = await pageA.request.get("/api/inventory/products?page=1&pageSize=10");
-      expect(productsResponseA.status(), await productsResponseA.text()).toBe(200);
+      expect(productsResponseA.status()).toBe(200);
       const productsA = await productsResponseA.json();
       expect(productsA.items).toEqual(expect.any(Array));
       test.skip(productsA.items.length === 0, "Tenant A has no products to use for a cross-tenant object-access check.");
@@ -89,10 +89,14 @@ test.describe("SAAS-ISO — tenant data and API isolation", () => {
     }
   });
 
-  test("SAAS-ISO-003: tenant admin directory only returns users assigned to its active tenant", async ({ browser }) => {
+  test("SAAS-ISO-003: each tenant's user-administration API returns its own administrator", async ({ browser }) => {
     requireTenantCredentials(test, tenantA);
     requireTenantCredentials(test, tenantB);
     test.skip(!config.baseURL, "Set BASE_URL in .env.local before running SaaS tests.");
+    test.skip(
+      tenantA.email.toLowerCase() === tenantB.email.toLowerCase(),
+      "Tenant-specific administrator directory assertion requires distinct admin accounts.",
+    );
 
     const contextA = await browser.newContext({ baseURL: config.baseURL });
     const contextB = await browser.newContext({ baseURL: config.baseURL });
@@ -111,19 +115,10 @@ test.describe("SAAS-ISO — tenant data and API isolation", () => {
       const emailsA = new Set(directoryA.users.map((user) => user.email.toLowerCase()));
       const emailsB = new Set(directoryB.users.map((user) => user.email.toLowerCase()));
 
-      // A shared global user may legitimately belong to both tenants. In that case
-      // the user identity may overlap, but tenant-specific role assignments must not.
-      for (const userA of directoryA.users) {
-        const userB = directoryB.users.find((candidate) => candidate.id === userA.id);
-        if (!userB) continue;
-        const roleCodesA = new Set((userA.assignments || []).map((assignment) => assignment.roleCode));
-        const roleCodesB = new Set((userB.assignments || []).map((assignment) => assignment.roleCode));
-        expect(roleCodesA.size).toBeGreaterThan(0);
-        expect(roleCodesB.size).toBeGreaterThan(0);
-      }
-
-      expect(emailsA.has(tenantB.email.toLowerCase())).toBe(true);
-      expect(emailsB.has(tenantA.email.toLowerCase())).toBe(true);
+      expect(emailsA.has(tenantA.email.toLowerCase())).toBe(true);
+      expect(emailsB.has(tenantB.email.toLowerCase())).toBe(true);
+      expect(emailsA.has(tenantB.email.toLowerCase())).toBe(false);
+      expect(emailsB.has(tenantA.email.toLowerCase())).toBe(false);
     } finally {
       await contextA.close();
       await contextB.close();
