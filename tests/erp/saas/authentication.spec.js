@@ -11,7 +11,7 @@ test.describe("SAAS-AUTH — tenant-aware authentication and sessions", () => {
     requireTenantCredentials(test, tenantA);
     const session = await signInToTenant(page, tenantA);
 
-    expect(session.user.tenantSlug).toBe("test-company-one");
+    expect(session.user.tenantSlug).toBe(tenantA.slug);
     expect(session.user.email.toLowerCase()).toBe(tenantA.email.toLowerCase());
   });
 
@@ -19,7 +19,7 @@ test.describe("SAAS-AUTH — tenant-aware authentication and sessions", () => {
     requireTenantCredentials(test, tenantB);
     const session = await signInToTenant(page, tenantB);
 
-    expect(session.user.tenantSlug).toBe("kba");
+    expect(session.user.tenantSlug).toBe(tenantB.slug);
     expect(session.user.email.toLowerCase()).toBe(tenantB.email.toLowerCase());
   });
 
@@ -44,8 +44,8 @@ test.describe("SAAS-AUTH — tenant-aware authentication and sessions", () => {
     const sessionResponse = await page.request.get("/api/auth/session");
     expect(sessionResponse.status()).toBe(200);
     const session = await sessionResponse.json();
-    expect(session.user?.id).toBeFalsy();
-    expect(session.user?.tenantSlug).toBeUndefined();
+    expect(session?.user?.id).toBeFalsy();
+    expect(session?.user?.tenantSlug).toBeUndefined();
   });
 
   test("SAAS-AUTH-004: unknown tenant slug is not offered a login workspace", async ({ page }) => {
@@ -58,8 +58,8 @@ test.describe("SAAS-AUTH — tenant-aware authentication and sessions", () => {
     const response = await page.request.get("/api/auth/session");
     expect(response.status()).toBe(200);
     const session = await response.json();
-    expect(session.user?.id).toBeFalsy();
-    expect(session.user?.tenantId).toBeUndefined();
-    expect(session.user?.tenantSlug).toBeUndefined();
+    expect(session?.user?.id).toBeFalsy();
+    expect(session?.user?.tenantId).toBeUndefined();
+    expect(session?.user?.tenantSlug).toBeUndefined();
   });
 });
