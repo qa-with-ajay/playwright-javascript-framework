@@ -396,7 +396,7 @@ SAAS_TENANT_B_ADMIN_PASSWORD=
 SAAS_TENANT_B_ADMIN_ROLE_CODE=GROUP_ADMIN
 ```
 
-Set each role code to a role that is active and assigned to that administrator in the corresponding tenant. The test runner loads root `.env.local` first, then fills missing values from `config/env/.env.<ENV>`. Existing process/CI environment variables take precedence over both files. Secret values are never logged. SaaS variables are optional for the existing ERP test suites.
+If the SaaS-specific email/password values are blank, the test helper falls back to the existing `ERP_ADMIN_EMAIL`, `ERP_ADMIN_PASSWORD` and `ERP_ADMIN_ROLE_CODE` values for both tenants. This is useful when the same Group Admin account is an active member of both tenants; set Tenant B-specific values when it has a separate administrator. Set each role code to a role that is active and assigned to that administrator in the corresponding tenant. The test runner loads root `.env.local` first, then fills missing values from `config/env/.env.<ENV>`. Existing process/CI environment variables take precedence over both files. Secret values are never logged. SaaS variables are optional for the existing ERP test suites.
 
 ### Run from Windows PowerShell
 
