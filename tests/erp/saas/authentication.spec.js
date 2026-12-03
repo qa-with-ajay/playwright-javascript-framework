@@ -33,7 +33,7 @@ test.describe("SAAS-AUTH — tenant-aware authentication and sessions", () => {
 
     await page.goto(`/login?tenant=${encodeURIComponent(tenantB.slug)}`);
     await expect(page.locator('input[name="tenantSlug"]')).toHaveValue(tenantB.slug);
-    await page.locator('select[name="roleCode"]').selectOption(tenantA.roleCode);
+    await page.locator('select[name="roleCode"]').selectOption(tenantB.roleCode);
     await page.locator('input[name="email"]').fill(tenantA.email);
     await page.locator('input[name="password"]').fill(tenantA.password);
     await page.getByRole("button", { name: "Sign in" }).click();
