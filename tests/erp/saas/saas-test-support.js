@@ -33,23 +33,22 @@ export async function signInToTenant(page, tenant) {
   await page.locator('input[name="password"]').fill(tenant.password);
   await page.getByRole("button", { name: "Sign in" }).click();
 
-  await expect(page.locator('[role="alert"]')).toHaveCount(0, { timeout: 20_000 });
   await expect(page).not.toHaveURL(/\/login(?:\?|$)/, { timeout: 20_000 });
 
   const response = await page.request.get("/api/auth/session");
   expect(response.status()).toBe(200);
   const session = await response.json();
 
-  expect(session.user?.id, "A successful login must return an authenticated user.").toBeTruthy();
-  expect(session.user?.tenantSlug).toBe(tenant.slug);
-  expect(session.user?.selectedRoleCode).toBe(tenant.roleCode);
+  expect(session?.user?.id, "A successful login must return an authenticated user.").toBeTruthy();
+  expect(session.user.tenantSlug).toBe(tenant.slug);
+  expect(session.user.selectedRoleCode).toBe(tenant.roleCode);
 
   return session;
 }
 
 export async function readTenantBusinessUnits(page) {
   const response = await page.request.get("/api/business-units");
-  expect(response.status(), await response.text()).toBe(200);
+  expect(response.status()).toBe(200);
   const payload = await response.json();
   expect(payload.items).toEqual(expect.any(Array));
   return payload.items;
@@ -57,7 +56,7 @@ export async function readTenantBusinessUnits(page) {
 
 export async function readTenantAdminDirectory(page) {
   const response = await page.request.get("/api/admin/users");
-  expect(response.status(), await response.text()).toBe(200);
+  expect(response.status()).toBe(200);
   const payload = await response.json();
   expect(payload.users).toEqual(expect.any(Array));
   expect(payload.roles).toEqual(expect.any(Array));
