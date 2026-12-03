@@ -2,7 +2,7 @@
   "name": "playwright-erp-automation",
   "version": "1.0.0",
   "private": true,
-  "description": "Reusable Playwright automation framework for KB ERP and other web applications",
+  "description": "Reusable JavaScript automation framework for KB ERP and other web applications",
   "type": "module",
   "scripts": {
     "test": "playwright test",
@@ -45,7 +45,11 @@
     "test:financial-operations:headed": "playwright test tests/erp/financial-operations --headed",
     "test:phase1": "playwright test tests/erp/procurement tests/erp/inventory tests/erp/sales tests/erp/accounting tests/erp/financial-operations --workers=1",
     "test:integration": "playwright test tests/erp/integration --workers=1",
-    "test:phase3": "playwright test tests/erp/integration tests/erp/procurement/purchase-to-receipt-e2e.spec.js tests/erp/accounting/accounting-api.spec.js --workers=1"
+    "test:phase3": "playwright test tests/erp/integration tests/erp/procurement/purchase-to-receipt-e2e.spec.js tests/erp/accounting/accounting-api.spec.js --workers=1",
+    "test:saas": "playwright test tests/erp/saas --workers=1",
+    "test:saas:auth": "playwright test tests/erp/saas/authentication.spec.js --workers=1",
+    "test:saas:isolation": "playwright test tests/erp/saas/tenant-isolation.spec.js --workers=1",
+    "test:saas:registration": "playwright test tests/erp/saas/registration-validation.spec.js --workers=1"
   },
   "devDependencies": {
     "@faker-js/faker": "^10.6.0",
