@@ -3,17 +3,17 @@ import { expect } from "@playwright/test";
 export const tenantA = {
   label: "Tenant A",
   slug: process.env.SAAS_TENANT_A_SLUG || "test-company-one",
-  email: process.env.SAAS_TENANT_A_ADMIN_EMAIL,
-  password: process.env.SAAS_TENANT_A_ADMIN_PASSWORD,
-  roleCode: process.env.SAAS_TENANT_A_ADMIN_ROLE_CODE || "GROUP_ADMIN",
+  email: process.env.SAAS_TENANT_A_ADMIN_EMAIL || process.env.ERP_ADMIN_EMAIL,
+  password: process.env.SAAS_TENANT_A_ADMIN_PASSWORD || process.env.ERP_ADMIN_PASSWORD,
+  roleCode: process.env.SAAS_TENANT_A_ADMIN_ROLE_CODE || process.env.ERP_ADMIN_ROLE_CODE || "GROUP_ADMIN",
 };
 
 export const tenantB = {
   label: "Tenant B",
   slug: process.env.SAAS_TENANT_B_SLUG || "kba",
-  email: process.env.SAAS_TENANT_B_ADMIN_EMAIL,
-  password: process.env.SAAS_TENANT_B_ADMIN_PASSWORD,
-  roleCode: process.env.SAAS_TENANT_B_ADMIN_ROLE_CODE || "GROUP_ADMIN",
+  email: process.env.SAAS_TENANT_B_ADMIN_EMAIL || process.env.ERP_ADMIN_EMAIL,
+  password: process.env.SAAS_TENANT_B_ADMIN_PASSWORD || process.env.ERP_ADMIN_PASSWORD,
+  roleCode: process.env.SAAS_TENANT_B_ADMIN_ROLE_CODE || process.env.ERP_ADMIN_ROLE_CODE || "GROUP_ADMIN",
 };
 
 export function requireTenantCredentials(test, tenant) {
