@@ -38,7 +38,7 @@ test.describe("SAAS-AUTH — tenant-aware authentication and sessions", () => {
     await page.locator('input[name="password"]').fill(tenantA.password);
     await page.getByRole("button", { name: "Sign in" }).click();
 
-    await expect(page.locator('[role="alert"]')).toHaveText("Invalid email or password.");
+    await expect(page.locator('[role="alert"]').first()).toHaveText("Invalid email or password.");
     await expect(page).toHaveURL(new RegExp(`/login\\?tenant=${tenantB.slug}`));
 
     const sessionResponse = await page.request.get("/api/auth/session");
