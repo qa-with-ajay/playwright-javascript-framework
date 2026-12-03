@@ -364,3 +364,57 @@ Prerequisites:
 - Seed an OPEN accounting period and required system accounting mappings. Integration-created products, stock, accounts, transactions, expenses and reconciliations are retained in the isolated QA database and use unique identifiers.
 
 **Execution status:** these tests have been added to the automation branch but have not been executed against the user's local ERP instance in this session. Do not treat them as passing until the local Playwright run completes. Resolve any failures and data-dependent skips, and inspect the HTML report and traces before marking Stage 3 complete.
+
+## SaaS tenant authentication and isolation tests
+
+The SaaS suite is in `tests/erp/saas/` and targets the existing tenant-aware login and API boundaries without changing application data.
+
+Implemented scenarios:
+
+- **Authentication:** successful Tenant A and Tenant B sign-in, tenant identity and selected-role session claims, rejection of Tenant A credentials when signing into Tenant B, unknown tenant handling, and unauthenticated session checks.
+- **Tenant isolation:** business-unit and user-administration API scope checks, plus an object-level check that a product ID from Tenant A cannot be read using Tenant B's session.
+- **Registration validation:** password and slug validation, duplicate tenant slug and administrator email handling, and same-origin enforcement. These cases do not create a new tenant or delete existing records.
+
+### Local configuration
+
+Copy `.env.example` to `.env.local` and add the two existing tenant administrator accounts. Keep passwords private; do not commit `.env.local`.
+
+```dotenv
+BASE_URL=http://localhost:3000
+API_URL=http://localhost:3000
+START_WEB_SERVER=false
+HEADLESS=true
+
+SAAS_TENANT_A_SLUG=test-company-one
+SAAS_TENANT_A_ADMIN_EMAIL=
+SAAS_TENANT_A_ADMIN_PASSWORD=
+SAAS_TENANT_A_ADMIN_ROLE_CODE=GROUP_ADMIN
+
+SAAS_TENANT_B_SLUG=kba
+SAAS_TENANT_B_ADMIN_EMAIL=
+SAAS_TENANT_B_ADMIN_PASSWORD=
+SAAS_TENANT_B_ADMIN_ROLE_CODE=GROUP_ADMIN
+```
+
+Set each role code to a role that is active and assigned to that administrator in the corresponding tenant. The test runner loads root `.env.local` first, then fills missing values from `config/env/.env.<ENV>`. Existing process/CI environment variables take precedence over both files. Secret values are never logged. SaaS variables are optional for the existing ERP test suites.
+
+### Run from Windows PowerShell
+
+```powershell
+npm install
+npx playwright install chromium
+npm run test:saas
+```
+
+Run individual groups:
+
+```powershell
+npm run test:saas:auth
+npm run test:saas:isolation
+npm run test:saas:registration
+```
+
+The SaaS tests use the real login form and authenticated application APIs. They do not use the PostgreSQL helper, do not require `ENABLE_DB_VERIFICATION`, and do not write directly to the database. The duplicate-registration cases are designed to verify validation/anti-enumeration behavior without provisioning a workspace. The product object-isolation case requires at least one product in Tenant A; it reports a skip with a reason if none exists.
+
+**Execution status:** scripts are committed for local execution. They have not yet been run against the user's local application. Review all failures and skips from the Playwright output before treating tenant isolation as verified.
+
