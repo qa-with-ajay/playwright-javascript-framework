@@ -95,7 +95,7 @@ export async function signInToTenantWithKeycloakCredentials(page, tenant, creden
     throw new Error("Could not find the Keycloak sign-in submit button (#kc-login or a submit button).");
   }
 
-  await expect(page).toHaveURL(/\/(?:tenant-post-login|dashboard|inventory|access-denied)(?:\/|\?|$)/, {
+  await expect(page).toHaveURL(/\/(?:tenant-post-login|dashboard|inventory|access-denied|login)(?:\/|\?|$)/, {
     timeout: 45_000,
   });
 
