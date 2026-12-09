@@ -1,47 +1,111 @@
 import { expect } from "@playwright/test";
 
+const keycloakIssuer = (
+  process.env.KEYCLOAK_ISSUER || "http://localhost:8080/realms/saas-erp"
+).replace(/\/$/, "");
+
 export const tenantA = {
   label: "Tenant A",
   slug: process.env.SAAS_TENANT_A_SLUG || "test-company-one",
   email: process.env.SAAS_TENANT_A_ADMIN_EMAIL || process.env.ERP_ADMIN_EMAIL,
+  username:
+    process.env.SAAS_TENANT_A_KEYCLOAK_USERNAME ||
+    process.env.SAAS_TENANT_A_ADMIN_EMAIL ||
+    process.env.ERP_ADMIN_EMAIL,
   password: process.env.SAAS_TENANT_A_ADMIN_PASSWORD || process.env.ERP_ADMIN_PASSWORD,
-  roleCode: process.env.SAAS_TENANT_A_ADMIN_ROLE_CODE || process.env.ERP_ADMIN_ROLE_CODE || "GROUP_ADMIN",
 };
 
 export const tenantB = {
   label: "Tenant B",
   slug: process.env.SAAS_TENANT_B_SLUG || "kba",
   email: process.env.SAAS_TENANT_B_ADMIN_EMAIL || process.env.ERP_ADMIN_EMAIL,
+  username:
+    process.env.SAAS_TENANT_B_KEYCLOAK_USERNAME ||
+    process.env.SAAS_TENANT_B_ADMIN_EMAIL ||
+    process.env.ERP_ADMIN_EMAIL,
   password: process.env.SAAS_TENANT_B_ADMIN_PASSWORD || process.env.ERP_ADMIN_PASSWORD,
-  roleCode: process.env.SAAS_TENANT_B_ADMIN_ROLE_CODE || process.env.ERP_ADMIN_ROLE_CODE || "GROUP_ADMIN",
 };
 
 export function requireTenantCredentials(test, tenant) {
   test.skip(
-    !tenant.slug || !tenant.email || !tenant.password || !tenant.roleCode,
-    `Configure the ${tenant.label} slug, administrator email, password and role code in .env.local.`,
+    !tenant.slug || !tenant.email || !tenant.username || !tenant.password,
+    `Configure the ${tenant.label} workspace slug, Keycloak username, email and password in .env.local.`,
+  );
+}
+
+async function fillFirstVisible(page, selectors, value, description) {
+  for (const selector of selectors) {
+    const field = page.locator(selector).first();
+    if (await field.count() && await field.isVisible().catch(() => false)) {
+      await field.fill(value);
+      return;
+    }
+  }
+  throw new Error(
+    `Could not find the visible Keycloak ${description} field. Inspect your Keycloak login theme and update the selectors in saas-test-support.js.`,
   );
 }
 
 export async function signInToTenant(page, tenant) {
   await page.goto(`/login?tenant=${encodeURIComponent(tenant.slug)}`);
+  await expect(page.getByRole("heading", { name: "Welcome to KB ERP" })).toBeVisible();
 
-  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
-  await expect(page.locator('input[name="tenantSlug"]')).toHaveValue(tenant.slug);
-  await page.locator('select[name="roleCode"]').selectOption(tenant.roleCode);
-  await page.locator('input[name="email"]').fill(tenant.email);
-  await page.locator('input[name="password"]').fill(tenant.password);
+  const workspace = page.locator('input[name="tenant"]');
+  await expect(workspace).toHaveValue(tenant.slug);
   await page.getByRole("button", { name: "Sign in" }).click();
 
-  await expect(page).not.toHaveURL(/\/login(?:\?|$)/, { timeout: 20_000 });
+  const expectedOrigin = new URL(keycloakIssuer).origin;
+  await expect
+    .poll(() => {
+      try {
+        return new URL(page.url()).origin;
+      } catch {
+        return "";
+      }
+    }, { timeout: 30_000 })
+    .toBe(expectedOrigin);
+
+  await expect(page).toHaveURL(/\/protocol\/openid-connect\/auth/);
+  await fillFirstVisible(
+    page,
+    ['input[name="username"]', "#username", 'input[autocomplete="username"]'],
+    tenant.username,
+    "username",
+  );
+  await fillFirstVisible(
+    page,
+    ['input[name="password"]', "#password", 'input[autocomplete="current-password"]'],
+    tenant.password,
+    "password",
+  );
+
+  const submitSelectors = ['#kc-login', 'input[name="login"]', 'button[name="login"]', 'button[type="submit"]'];
+  let submitted = false;
+  for (const selector of submitSelectors) {
+    const button = page.locator(selector).first();
+    if (await button.count() && await button.isVisible().catch(() => false)) {
+      await button.click();
+      submitted = true;
+      break;
+    }
+  }
+  if (!submitted) {
+    throw new Error("Could not find the Keycloak sign-in submit button (#kc-login or a submit button).");
+  }
+
+  await expect(page).toHaveURL(/\/(?:tenant-post-login|dashboard|inventory|access-denied)(?:\/|\?|$)/, {
+    timeout: 45_000,
+  });
 
   const response = await page.request.get("/api/auth/session");
   expect(response.status()).toBe(200);
   const session = await response.json();
 
-  expect(session?.user?.id, "A successful login must return an authenticated user.").toBeTruthy();
+  expect(session?.user?.id, "A successful tenant login must return an authenticated user.").toBeTruthy();
+  expect(session.user.accountType).toBe("TENANT_USER");
   expect(session.user.tenantSlug).toBe(tenant.slug);
-  expect(session.user.selectedRoleCode).toBe(tenant.roleCode);
+  expect(session.user.tenantId).toBeTruthy();
+  expect(session.user.email?.toLowerCase()).toBe(tenant.email.toLowerCase());
 
   return session;
 }
