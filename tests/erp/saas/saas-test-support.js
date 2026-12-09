@@ -20,12 +20,12 @@ export const tenantA = {
 export const tenantB = {
   label: "Tenant B",
   slug: process.env.SAAS_TENANT_B_SLUG || "kba",
-  email: process.env.SAAS_TENANT_B_ADMIN_EMAIL || process.env.ERP_ADMIN_EMAIL,
+  email: process.env.SAAS_TENANT_B_ADMIN_EMAIL,
   username:
     process.env.SAAS_TENANT_B_KEYCLOAK_USERNAME ||
-    process.env.SAAS_TENANT_B_ADMIN_EMAIL ||
-    process.env.ERP_ADMIN_EMAIL,
-  password: process.env.SAAS_TENANT_B_ADMIN_PASSWORD || process.env.ERP_ADMIN_PASSWORD,
+    process.env.SAAS_TENANT_B_ADMIN_EMAIL,
+  password: process.env.SAAS_TENANT_B_ADMIN_PASSWORD,
+
 };
 
 export function requireTenantCredentials(test, tenant) {
