@@ -9,25 +9,34 @@ const registrationBody = {
   email: "pw-validation-admin@example.invalid",
 };
 
+async function getPublicPlanPriceId(page, test) {
+  await page.goto("/register");
+  const option = page.locator('select[name="planPriceId"] option').first();
+  const planPriceId = await option.getAttribute("value").catch(() => null);
+  test.skip(!planPriceId, "No public registration plan is configured in the local Control Plane.");
+  return planPriceId;
+}
+
 test.describe("SAAS-REG — safe tenant registration validation", () => {
-  test("SAAS-REG-001: registration rejects passwords shorter than 12 characters", async ({ request }) => {
+  test("SAAS-REG-001: registration rejects an invalid subscription plan ID", async ({ request }) => {
     test.skip(!config.baseURL, "Set BASE_URL in .env.local before running SaaS tests.");
 
     const response = await request.post("/api/auth/register", {
       headers: { origin: config.baseURL },
-      data: { ...registrationBody, password: "short-pass" },
+      data: { ...registrationBody, planPriceId: "not-a-valid-plan-id" },
     });
 
     expect(response.status()).toBe(400);
     expect(await response.json()).toEqual({ error: "Enter valid registration details." });
   });
 
-  test("SAAS-REG-002: registration rejects malformed tenant slugs", async ({ request }) => {
+  test("SAAS-REG-002: registration rejects malformed tenant slugs", async ({ request, page }) => {
     test.skip(!config.baseURL, "Set BASE_URL in .env.local before running SaaS tests.");
 
+    const planPriceId = await getPublicPlanPriceId(page, test);
     const response = await request.post("/api/auth/register", {
       headers: { origin: config.baseURL },
-      data: { ...registrationBody, tenantSlug: "Invalid Slug With Spaces" },
+      data: { ...registrationBody, tenantSlug: "Invalid Slug With Spaces", planPriceId },
     });
 
     expect(response.status()).toBe(400);
@@ -38,10 +47,7 @@ test.describe("SAAS-REG — safe tenant registration validation", () => {
 
     // The current registration contract requires a public planPriceId and no longer
     // accepts a self-service password. Read the same plan option exposed by the UI.
-    await page.goto("/register");
-    const planOption = page.locator('select[name="planPriceId"] option').first();
-    const planPriceId = await planOption.getAttribute("value");
-    test.skip(!planPriceId, "No public registration plan is configured in the local Control Plane.");
+    const planPriceId = await getPublicPlanPriceId(page, test);
 
     for (const tenant of [tenantA, tenantB]) {
       const response = await page.request.post("/api/auth/register", {
@@ -75,16 +81,18 @@ test.describe("SAAS-REG — safe tenant registration validation", () => {
     expect(await response.json()).toEqual({ error: "Invalid request origin." });
   });
 
-  test("SAAS-REG-005: duplicate administrator email is not accepted for a new workspace", async ({ request }) => {
+  test("SAAS-REG-005: duplicate administrator email is not accepted for a new workspace", async ({ request, page }) => {
     test.skip(!config.baseURL, "Set BASE_URL in .env.local before running SaaS tests.");
     test.skip(!tenantA.email, "Configure SAAS_TENANT_A_ADMIN_EMAIL to test duplicate administrator email handling.");
 
+    const planPriceId = await getPublicPlanPriceId(page, test);
     const response = await request.post("/api/auth/register", {
       headers: { origin: config.baseURL },
       data: {
         ...registrationBody,
         tenantSlug: "pw-duplicate-admin-email",
         email: tenantA.email,
+        planPriceId,
       },
     });
 
