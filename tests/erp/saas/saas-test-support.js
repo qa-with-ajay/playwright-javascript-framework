@@ -46,7 +46,7 @@ async function fillFirstVisible(page, selectors, value, description) {
   );
 }
 
-export async function signInToTenant(page, tenant) {
+export async function signInToTenantWithKeycloakCredentials(page, tenant, credentials) {
   await page.goto(`/login?tenant=${encodeURIComponent(tenant.slug)}`);
   await expect(page.getByRole("heading", { name: "Welcome to KB ERP" })).toBeVisible();
 
@@ -69,13 +69,13 @@ export async function signInToTenant(page, tenant) {
   await fillFirstVisible(
     page,
     ['input[name="username"]', "#username", 'input[autocomplete="username"]'],
-    tenant.username,
+    credentials.username,
     "username",
   );
   await fillFirstVisible(
     page,
     ['input[name="password"]', "#password", 'input[autocomplete="current-password"]'],
-    tenant.password,
+    credentials.password,
     "password",
   );
 
@@ -99,7 +99,14 @@ export async function signInToTenant(page, tenant) {
 
   const response = await page.request.get("/api/auth/session");
   expect(response.status()).toBe(200);
-  const session = await response.json();
+  return response.json();
+}
+
+export async function signInToTenant(page, tenant) {
+  const session = await signInToTenantWithKeycloakCredentials(page, tenant, {
+    username: tenant.username,
+    password: tenant.password,
+  });
 
   expect(session?.user?.id, "A successful tenant login must return an authenticated user.").toBeTruthy();
   expect(session.user.accountType).toBe("TENANT_USER");
