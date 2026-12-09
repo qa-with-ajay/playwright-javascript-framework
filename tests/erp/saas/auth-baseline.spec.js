@@ -1,8 +1,10 @@
 import { test, expect } from "@playwright/test";
 
-const keycloakIssuer = (
-  process.env.KEYCLOAK_ISSUER || "http://localhost:8080/realms/saas-erp"
-).replace(/\\/$/, "");
+const keycloakIssuerRaw =
+  process.env.KEYCLOAK_ISSUER || "http://localhost:8080/realms/saas-erp";
+const keycloakIssuer = keycloakIssuerRaw.endsWith("/")
+  ? keycloakIssuerRaw.slice(0, -1)
+  : keycloakIssuerRaw;
 const baselineTenantSlug =
   process.env.SAAS_BASELINE_TENANT_SLUG ||
   process.env.SAAS_TENANT_A_SLUG ||
