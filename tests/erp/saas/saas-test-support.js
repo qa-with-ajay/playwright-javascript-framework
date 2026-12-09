@@ -4,7 +4,7 @@ const keycloakIssuerRaw =
   process.env.KEYCLOAK_ISSUER || "http://localhost:8080/realms/saas-erp";
 const keycloakIssuer = keycloakIssuerRaw.endsWith("/")
   ? keycloakIssuerRaw.slice(0, -1)
-  : keycloakIssuer;
+  : keycloakIssuerRaw;
 
 export const tenantA = {
   label: "Tenant A",
