@@ -39,12 +39,13 @@ test.describe("SAAS-AUTH-BASELINE — Keycloak workspace authentication", () => 
 
   test("AUTH-003: workspace-specific error messages are displayed accessibly", async ({ page }) => {
     await page.goto("/login?error=workspace-not-found");
-    await expect(page.getByRole("alert")).toContainText(
+    console.log(await page.getByRole("alert").first().textContent())
+    await expect(page.getByRole("alert").first()).toContainText(
       "We couldn't find an active company workspace"
     );
 
     await page.goto("/login?error=authentication-unavailable");
-    await expect(page.getByRole("alert")).toContainText(
+    await expect(page.getByRole("alert").first()).toContainText(
       "Secure sign-in is temporarily unavailable"
     );
   });
@@ -65,7 +66,7 @@ test.describe("SAAS-AUTH-BASELINE — Keycloak workspace authentication", () => 
     await page.getByRole("button", { name: "Sign in" }).click();
 
     await expect(page).toHaveURL(/\/login\?error=workspace-not-found$/);
-    await expect(page.getByRole("alert")).toContainText(
+    await expect(page.getByRole("alert").first()).toContainText(
       "We couldn't find an active company workspace"
     );
 
