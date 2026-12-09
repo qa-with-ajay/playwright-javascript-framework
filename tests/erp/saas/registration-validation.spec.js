@@ -7,7 +7,6 @@ const registrationBody = {
   tenantSlug: "pw-validation-workspace",
   adminName: "Playwright Test Admin",
   email: "pw-validation-admin@example.invalid",
-  password: "Playwright-Test-Password-123!",
 };
 
 test.describe("SAAS-REG — safe tenant registration validation", () => {
@@ -34,17 +33,25 @@ test.describe("SAAS-REG — safe tenant registration validation", () => {
     expect(response.status()).toBe(400);
   });
 
-  test("SAAS-REG-003: registration cannot create a duplicate existing tenant slug", async ({ request }) => {
+  test("SAAS-REG-003: registration cannot create a duplicate existing tenant slug", async ({ page }) => {
     test.skip(!config.baseURL, "Set BASE_URL in .env.local before running SaaS tests.");
 
+    // The current registration contract requires a public planPriceId and no longer
+    // accepts a self-service password. Read the same plan option exposed by the UI.
+    await page.goto("/register");
+    const planOption = page.locator('select[name="planPriceId"] option').first();
+    const planPriceId = await planOption.getAttribute("value");
+    test.skip(!planPriceId, "No public registration plan is configured in the local Control Plane.");
+
     for (const tenant of [tenantA, tenantB]) {
-      const response = await request.post("/api/auth/register", {
+      const response = await page.request.post("/api/auth/register", {
         headers: { origin: config.baseURL },
         data: {
-          ...registrationBody,
           companyName: `Duplicate ${tenant.label}`,
           tenantSlug: tenant.slug,
+          adminName: registrationBody.adminName,
           email: `pw-duplicate-${tenant.slug}@example.invalid`,
+          planPriceId,
         },
       });
 
