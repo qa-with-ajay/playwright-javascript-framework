@@ -50,7 +50,8 @@
     "test:saas:auth": "playwright test tests/erp/saas/authentication.spec.js --workers=1",
     "test:saas:baseline": "playwright test tests/erp/saas/auth-baseline.spec.js --workers=1",
     "test:saas:isolation": "playwright test tests/erp/saas/tenant-isolation.spec.js --workers=1",
-    "test:saas:registration": "playwright test tests/erp/saas/registration-validation.spec.js"
+    "test:saas:registration": "playwright test tests/erp/saas/registration-validation.spec.js",
+    "test:saas:security": "playwright test tests/erp/saas/security-baseline.spec.js --workers=1"
   },
   "devDependencies": {
     "@faker-js/faker": "^10.6.0",
