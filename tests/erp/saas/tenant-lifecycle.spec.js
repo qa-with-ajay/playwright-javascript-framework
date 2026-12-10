@@ -23,7 +23,11 @@ test.describe("SAAS-LIFECYCLE — tenant suspension and reactivation", () => {
     await signInAsPlatformAdmin(page, test);
     await page.goto("/platform-admin#tenants");
 
-    const tenantRow = page.getByRole("row").filter({ hasText: lifecycleTenantSlug });
+    await page.locator('input[type="search"]').fill(lifecycleTenantSlug);
+    await page.getByRole('button', {name:"Search"}).click();
+    const tenantTable = page.locator('id="tenants"');
+
+    const tenantRow = tenantTable.getByRole("row").filter({ hasText: lifecycleTenantSlug});
     await expect(tenantRow).toHaveCount(1);
     await expect(tenantRow).toContainText("ACTIVE");
     await expect(tenantRow).toContainText("SHARED / READY");
