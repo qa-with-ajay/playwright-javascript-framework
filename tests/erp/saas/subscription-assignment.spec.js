@@ -34,9 +34,11 @@ test.describe("SAAS-SUBSCRIPTION — tenant subscription assignment", () => {
     const assignmentPanel = page.locator("#subscription");
     const originalPriceId = await assignmentPanel.getAttribute("data-current-plan-price-id");
     const originalProvider = await assignmentPanel.getAttribute("data-subscription-provider");
+    const originalStatus = await assignmentPanel.getAttribute("data-current-subscription-status");
+    const originalAmountMinor = await assignmentPanel.getAttribute("data-current-plan-price-amount-minor");
     test.skip(
-      !originalPriceId || originalProvider !== "MANUAL",
-      "The dedicated assignment tenant must already have a MANUAL subscription so the test can restore its original plan.",
+      !originalPriceId || originalProvider !== "MANUAL" || originalStatus !== "ACTIVE" || originalAmountMinor !== "0",
+      "Use a dedicated ACTIVE tenant with a free MANUAL subscription so the test can safely restore its baseline plan.",
     );
 
     const plan = disposablePlan();
@@ -91,6 +93,28 @@ test.describe("SAAS-SUBSCRIPTION — tenant subscription assignment", () => {
       await expect(page.locator("#subscription")).toHaveAttribute("data-current-plan-price-id", originalPriceId);
       originalPlanRestored = true;
     } finally {
+      // Always attempt to restore the free baseline plan, including after a failed assertion.
+      if (planCreated && !originalPlanRestored) {
+        try {
+          await page.goto(tenantHref);
+          const restoreSelect = page.locator('#subscription select[name="planPriceId"]');
+          const currentPriceId = await page.locator("#subscription").getAttribute("data-current-plan-price-id");
+          if (currentPriceId === originalPriceId) {
+            originalPlanRestored = true;
+          } else {
+            const originalOption = restoreSelect.locator('option[value="' + originalPriceId + '"]');
+            if (await originalOption.count()) {
+              await restoreSelect.selectOption(originalPriceId);
+              await page.getByRole("button", { name: "Assign / change plan" }).click();
+              await expect(page).toHaveURL(/subscriptionUpdated=1/);
+              await expect(page.locator("#subscription")).toHaveAttribute("data-current-plan-price-id", originalPriceId);
+              originalPlanRestored = true;
+            }
+          }
+        } catch {
+          // Do not archive a plan if the tenant may still depend on it.
+        }
+      }
       // If restoration fails, leave the private plan active rather than archive a plan
       // that may still be assigned to the dedicated test tenant.
       if (planCreated && originalPlanRestored) {
