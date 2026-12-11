@@ -48,9 +48,9 @@ test.describe("SAAS-PLANS — platform subscription plan management", () => {
         "branches.max": -1,
       }));
 
+      created = true;
       await page.getByRole("button", { name: "Create plan" }).click();
       await expect(page).toHaveURL(/\/platform-admin\/plans\?planCreated=1/);
-      created = true;
 
       await expect(page.getByRole("status")).toContainText("Plan created successfully.");
       const planRow = page.getByRole("row").filter({ hasText: plan.code });
