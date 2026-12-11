@@ -25,7 +25,7 @@ test.describe("SAAS-LIFECYCLE — tenant suspension and reactivation", () => {
 
     await page.locator('input[type="search"]').fill(lifecycleTenantSlug);
     await page.getByRole('button', {name:"Search"}).click();
-    const tenantTable = page.locator('id="tenants"');
+    const tenantTable = page.locator('[id="tenants"]');
 
     const tenantRow = tenantTable.getByRole("row").filter({ hasText: lifecycleTenantSlug});
     await expect(tenantRow).toHaveCount(1);
@@ -34,14 +34,18 @@ test.describe("SAAS-LIFECYCLE — tenant suspension and reactivation", () => {
 
     const tenantContext = await browser.newContext();
     const tenantPage = await tenantContext.newPage();
+// await signInAsPlatformAdmin(tenantPage, test);
+//     await tenantPage.goto("/platform-admin#tenants");
 
+//     await tenantPage.locator('input[type="search"]').fill(lifecycleTenantSlug);
+//     await tenantPage.getByRole('button', {name:"Search"}).click();
     try {
       await setTenantLifecycleStatus(page, lifecycleTenantSlug, "SUSPENDED");
 
       await tenantPage.goto("/login?tenant=" + encodeURIComponent(lifecycleTenantSlug));
       await tenantPage.getByRole("button", { name: "Sign in" }).click();
       await expect(tenantPage).toHaveURL(/\/login\?error=workspace-unavailable/);
-      await expect(tenantPage.getByRole("alert")).toContainText(
+      await expect(tenantPage.getByRole("alert").first()).toContainText(
         "This company workspace is not currently available.",
       );
 

@@ -63,7 +63,8 @@ export async function signInAsPlatformAdmin(page, test) {
 }
 
 export async function setTenantLifecycleStatus(page, slug, status) {
-  const row = page.getByRole("row").filter({ hasText: slug });
+  const tenantTable = page.locator('[id="tenants"]');
+  const row = tenantTable.getByRole("row").filter({ hasText: slug });
   await expect(row).toHaveCount(1);
   await row.locator('select[name="status"]').selectOption(status);
   await row.getByRole("button", { name: "Save" }).click();
